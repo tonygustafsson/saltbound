@@ -1,0 +1,591 @@
+{
+ "id": "tavern",
+ "name": "The Soggy Biscuit",
+ "width": 14,
+ "height": 10,
+ "ground": [
+  45,
+  45,
+  45,
+  45,
+  45,
+  45,
+  45,
+  45,
+  45,
+  45,
+  45,
+  45,
+  45,
+  45,
+  45,
+  46,
+  99,
+  48,
+  46,
+  101,
+  48,
+  46,
+  99,
+  46,
+  100,
+  46,
+  99,
+  45,
+  45,
+  49,
+  49,
+  49,
+  49,
+  49,
+  49,
+  49,
+  49,
+  49,
+  49,
+  49,
+  49,
+  45,
+  45,
+  41,
+  41,
+  41,
+  42,
+  41,
+  41,
+  53,
+  41,
+  42,
+  41,
+  42,
+  53,
+  45,
+  45,
+  50,
+  50,
+  50,
+  50,
+  50,
+  50,
+  53,
+  41,
+  41,
+  41,
+  41,
+  41,
+  45,
+  45,
+  41,
+  41,
+  42,
+  41,
+  42,
+  41,
+  42,
+  41,
+  103,
+  102,
+  103,
+  42,
+  45,
+  45,
+  41,
+  43,
+  43,
+  43,
+  43,
+  43,
+  41,
+  42,
+  42,
+  41,
+  41,
+  41,
+  45,
+  45,
+  41,
+  43,
+  43,
+  43,
+  43,
+  43,
+  41,
+  41,
+  103,
+  102,
+  103,
+  41,
+  45,
+  45,
+  52,
+  41,
+  41,
+  41,
+  41,
+  42,
+  41,
+  41,
+  41,
+  41,
+  41,
+  53,
+  45,
+  45,
+  45,
+  45,
+  45,
+  45,
+  45,
+  45,
+  44,
+  45,
+  45,
+  45,
+  45,
+  45,
+  45
+ ],
+ "overlay": [
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  51,
+  51,
+  51,
+  51,
+  51,
+  51,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
+ "entities": [
+  {
+   "id": "t1",
+   "type": "door",
+   "x": 7,
+   "y": 9,
+   "props": {
+    "targetMap": "island",
+    "targetX": 15,
+    "targetY": 45,
+    "facing": "down"
+   }
+  },
+  {
+   "id": "t2",
+   "type": "sign",
+   "x": 10,
+   "y": 1,
+   "props": {
+    "lines": [
+     "A map of the seven seas. Someone has drawn a moustache on the kraken."
+    ]
+   }
+  },
+  {
+   "id": "t3",
+   "type": "sign",
+   "x": 5,
+   "y": 1,
+   "props": {
+    "lines": [
+     "A decorative anchor. It is very heavy and very decorative."
+    ]
+   }
+  },
+  {
+   "id": "t4",
+   "type": "sign",
+   "x": 12,
+   "y": 3,
+   "props": {
+    "lines": [
+     "A barrel of grog. It smells of pineapples and poor decisions."
+    ]
+   }
+  },
+  {
+   "id": "t5",
+   "type": "sign",
+   "x": 10,
+   "y": 5,
+   "props": {
+    "lines": [
+     "Someone carved \"MARROWBONE WOZ ERE\" into the table. With a cutlass. Recently?"
+    ]
+   }
+  },
+  {
+   "id": "t6",
+   "type": "npc",
+   "x": 3,
+   "y": 3,
+   "props": {
+    "name": "Gus",
+    "sprite": "walrus",
+    "portrait": "walrus_portrait",
+    "lines": [
+     "Ahoy!"
+    ],
+    "dialogue": {
+     "start": [
+      {
+       "if": {
+        "notFlag": "met_gus"
+       },
+       "goto": "intro"
+      },
+      {
+       "goto": "hub"
+      }
+     ],
+     "nodes": {
+      "intro": {
+       "say": [
+        "Ahoy, soggy stranger! Welcome to the Soggy Biscuit, finest tavern on Biscuit Island.",
+        "Also the only tavern. Also the only building. I'm Gus."
+       ],
+       "do": [
+        {
+         "set": "met_gus"
+        }
+       ],
+       "goto": "hub"
+      },
+      "hub": {
+       "say": [
+        "What'll it be, matey?"
+       ],
+       "choices": [
+        {
+         "text": "I need a weapon.",
+         "goto": "weapon",
+         "if": {
+          "notHas": "cutlass"
+         }
+        },
+        {
+         "text": "Got any crackers?",
+         "goto": "cracker",
+         "if": {
+          "notFlag": "got_cracker"
+         }
+        },
+        {
+         "text": "Grog, please! (5 doubloons)",
+         "goto": "grog",
+         "if": {
+          "coins": 5
+         }
+        },
+        {
+         "text": "Grog, please! (5 doubloons)",
+         "goto": "broke",
+         "if": {
+          "coinsBelow": 5
+         }
+        },
+        {
+         "text": "Fancy some stew?",
+         "goto": "stew",
+         "if": {
+          "has": "stew"
+         }
+        },
+        {
+         "text": "Bombs, please! (3 for 10 doubloons)",
+         "goto": "buyBombs",
+         "if": {
+          "flag": "got_bombs",
+          "coins": 10
+         }
+        },
+        {
+         "text": "Heard any rumours?",
+         "goto": "rumour"
+        },
+        {
+         "text": "Know anything about gems?",
+         "goto": "gems"
+        },
+        {
+         "text": "Bye, Gus.",
+         "goto": "bye"
+        }
+       ]
+      },
+      "weapon": {
+       "say": [
+        "A weapon? I keep me old cutlass under the bar for emergencies.",
+        "But I only hand it to a REAL pirate. Answer me this: what is a pirate's favourite letter?"
+       ],
+       "choices": [
+        {
+         "text": "R!",
+         "goto": "wrongR"
+        },
+        {
+         "text": "The C!",
+         "goto": "right"
+        },
+        {
+         "text": "Lowercase q, obviously.",
+         "goto": "wrongQ"
+        }
+       ]
+      },
+      "wrongR": {
+       "say": [
+        "Har! That's what every landlubber says. Think wetter."
+       ],
+       "goto": "hub"
+      },
+      "wrongQ": {
+       "say": [
+        "...I'm going to pretend you didn't say that."
+       ],
+       "goto": "hub"
+      },
+      "right": {
+       "say": [
+        "The C! Haaar! Ye've got salt in yer veins after all.",
+        "Here. Mind the pointy end. Both ends, really."
+       ],
+       "do": [
+        {
+         "give": "cutlass"
+        }
+       ],
+       "goto": "hub"
+      },
+      "cracker": {
+       "say": [
+        "Crackers? For that noisy parrot on the dock, I'll wager.",
+        "Take one. Mind yer teeth. Mind HIS teeth. Does he have teeth? Never checked."
+       ],
+       "do": [
+        {
+         "give": "cracker"
+        },
+        {
+         "set": "got_cracker"
+        }
+       ],
+       "goto": "hub"
+      },
+      "grog": {
+       "say": [
+        "One grog, extra froth!",
+        "(You drink it. Your hair curls slightly. You feel completely restored.)"
+       ],
+       "do": [
+        {
+         "coins": -5
+        },
+        {
+         "heal": true
+        }
+       ],
+       "goto": "hub"
+      },
+      "broke": {
+       "say": [
+        "No doubloons, no grog. Bonk a few crabs. They're always carrying loose change."
+       ],
+       "goto": "hub"
+      },
+      "stew": {
+       "say": [
+        "Is that... COCO'S STEW?! Me nose is tingling! Me whiskers are quivering!",
+        "Slurrrp. Oh, that is the stuff. I owe ye one, lass.",
+        "Here, take me old bag of bombs. Found it in the cellar. Don't tell the cellar."
+       ],
+       "do": [
+        {
+         "take": "stew"
+        },
+        {
+         "give": "bomb",
+         "n": 5
+        },
+        {
+         "set": "got_bombs"
+        }
+       ],
+       "goto": "hub"
+      },
+      "buyBombs": {
+       "say": [
+        "Three bombs, freshly packed. Try not to blow up me tavern."
+       ],
+       "do": [
+        {
+         "coins": -10
+        },
+        {
+         "give": "bomb",
+         "n": 3
+        }
+       ],
+       "goto": "hub"
+      },
+      "gems": {
+       "say": [
+        "Shelby the turtle collects 'em. Lives on the east side, past the rockslide. Says there are eight on this island.",
+        "He has been saying that for sixty years, mind."
+       ],
+       "goto": "hub"
+      },
+      "rumour": {
+       "say": [
+        "They say old Captain Marrowbone buried her treasure on this very island.",
+        "The parrot on the dock knows where. He won't tell a soul... unless that soul has snacks.",
+        "And a storm brought half a cliff down on the road east. Nobody's been over since, except Shelby. He was already there. He's a turtle, he doesn't hurry."
+       ],
+       "goto": "hub"
+      },
+      "bye": {
+       "say": [
+        "Fair winds! Wipe yer feet on the way out. Actually, it's all sand. Never mind."
+       ]
+      }
+     }
+    }
+   }
+  }
+ ],
+ "background": "#000000",
+ "playerStart": {
+  "x": 7,
+  "y": 8
+ }
+}

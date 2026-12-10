@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>Saltbound</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #07060d;
+        overflow: hidden;
+      }
+      body {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        touch-action: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      #game {
+        image-rendering: pixelated;
+        display: block;
+        touch-action: none;
+      }
+      /* the controls line sits under the game, never on top of it */
+      #help {
+        padding: 0 8px;
+        text-align: center;
+        font: 12px/1.4 system-ui, sans-serif;
+        color: #6b6890;
+      }
+      #help a {
+        color: #9a96d0;
+      }
+      /* touch screens have their own buttons, so the keyboard list goes */
+      body.touching #help {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+    <div id="help">Arrows / WASD move · Space cutlass · E talk, look, dig · F sling · B bomb · I bag · N map · M music · V effects · G god · <a href="/editor.html">Level editor</a></div>
+    <script type="module" src="/src/game/main.ts"></script>
+  </body>
+</html>

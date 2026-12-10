@@ -1,0 +1,503 @@
+{
+ "id": "shop",
+ "name": "Pip's Provisions",
+ "width": 12,
+ "height": 10,
+ "ground": [
+  45,
+  45,
+  45,
+  45,
+  45,
+  45,
+  45,
+  45,
+  45,
+  45,
+  45,
+  45,
+  45,
+  48,
+  48,
+  99,
+  48,
+  46,
+  46,
+  48,
+  99,
+  48,
+  48,
+  45,
+  45,
+  49,
+  49,
+  49,
+  49,
+  49,
+  49,
+  49,
+  49,
+  49,
+  49,
+  45,
+  45,
+  53,
+  41,
+  41,
+  41,
+  42,
+  42,
+  41,
+  42,
+  41,
+  53,
+  45,
+  45,
+  41,
+  50,
+  50,
+  50,
+  50,
+  50,
+  50,
+  50,
+  50,
+  41,
+  45,
+  45,
+  41,
+  41,
+  42,
+  41,
+  41,
+  41,
+  41,
+  41,
+  41,
+  41,
+  45,
+  45,
+  42,
+  42,
+  41,
+  43,
+  43,
+  43,
+  43,
+  43,
+  42,
+  41,
+  45,
+  45,
+  42,
+  41,
+  41,
+  43,
+  43,
+  43,
+  43,
+  43,
+  41,
+  41,
+  45,
+  45,
+  52,
+  41,
+  41,
+  41,
+  41,
+  42,
+  41,
+  41,
+  42,
+  61,
+  45,
+  45,
+  45,
+  45,
+  45,
+  45,
+  45,
+  44,
+  45,
+  45,
+  45,
+  45,
+  45
+ ],
+ "overlay": [
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  51,
+  51,
+  51,
+  51,
+  51,
+  51,
+  51,
+  51,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
+ "entities": [
+  {
+   "id": "door_out",
+   "type": "door",
+   "x": 6,
+   "y": 9,
+   "props": {
+    "targetMap": "island",
+    "targetX": 42,
+    "targetY": 47,
+    "facing": "down"
+   }
+  },
+  {
+   "id": "shop_1",
+   "type": "sign",
+   "x": 1,
+   "y": 1,
+   "props": {
+    "lines": [
+     "Shelves of bombs, sorted by grumpiness. A label says \"DO NOT SHAKE. DO NOT STARE. DO NOT ASK.\""
+    ]
+   }
+  },
+  {
+   "id": "shop_2",
+   "type": "sign",
+   "x": 4,
+   "y": 1,
+   "props": {
+    "lines": [
+     "Bottles of Barnacle tonic, glowing faintly green. One of them waves at you."
+    ]
+   }
+  },
+  {
+   "id": "shop_3",
+   "type": "sign",
+   "x": 9,
+   "y": 1,
+   "props": {
+    "lines": [
+     "Brass lanterns and heart-shaped lockets, polished to a shine by eight very busy arms."
+    ]
+   }
+  },
+  {
+   "id": "shop_4",
+   "type": "sign",
+   "x": 10,
+   "y": 3,
+   "props": {
+    "lines": [
+     "A barrel labelled \"LOOSE CHANGE\". It is empty. Pip is thorough."
+    ]
+   }
+  },
+  {
+   "id": "shop_5",
+   "type": "npc",
+   "x": 6,
+   "y": 3,
+   "props": {
+    "name": "Pip",
+    "sprite": "octopus",
+    "portrait": "octopus_portrait",
+    "lines": [
+     "Welcome!"
+    ],
+    "dialogue": {
+     "start": [
+      {
+       "if": {
+        "notFlag": "met_pip"
+       },
+       "goto": "intro"
+      },
+      {
+       "goto": "hub"
+      }
+     ],
+     "nodes": {
+      "intro": {
+       "say": [
+        "A customer! Welcome to Pip's Provisions. I'm Pip. Eight arms, zero refunds.",
+        "Bombs for the rockslide, tonic for your bruises, a lantern for the dark and a locket for your heart. Literally.",
+        "Doubloons only. Crabs carry loose change, bushes hide it, and I hear the cracked rocks are full of it."
+       ],
+       "do": [
+        {
+         "set": "met_pip"
+        }
+       ],
+       "goto": "hub"
+      },
+      "hub": {
+       "say": [
+        "What can I wrap up for you? You have {coins} doubloons."
+       ],
+       "choices": [
+        {
+         "text": "Bombs (3 for 15)",
+         "goto": "bombs",
+         "if": {
+          "coins": 15
+         }
+        },
+        {
+         "text": "Bombs (3 for 15)",
+         "goto": "broke",
+         "if": {
+          "coinsBelow": 15
+         }
+        },
+        {
+         "text": "Barnacle tonic (8)",
+         "goto": "tonic",
+         "if": {
+          "coins": 8
+         }
+        },
+        {
+         "text": "Barnacle tonic (8)",
+         "goto": "broke",
+         "if": {
+          "coinsBelow": 8
+         }
+        },
+        {
+         "text": "Lantern (25)",
+         "goto": "lantern",
+         "if": {
+          "notHas": "lantern",
+          "coins": 25
+         }
+        },
+        {
+         "text": "Lantern (25)",
+         "goto": "broke",
+         "if": {
+          "notHas": "lantern",
+          "coinsBelow": 25
+         }
+        },
+        {
+         "text": "Heart locket (60)",
+         "goto": "locket",
+         "if": {
+          "notFlag": "bought_locket",
+          "coins": 60
+         }
+        },
+        {
+         "text": "Heart locket (60)",
+         "goto": "broke",
+         "if": {
+          "notFlag": "bought_locket",
+          "coinsBelow": 60
+         }
+        },
+        {
+         "text": "Just looking, Pip.",
+         "goto": "bye"
+        }
+       ]
+      },
+      "bombs": {
+       "say": [
+        "Three bombs, wrapped in yesterday's newspaper. Point them at rocks, not at Pip."
+       ],
+       "do": [
+        {
+         "coins": -15
+        },
+        {
+         "give": "bomb",
+         "n": 3
+        }
+       ],
+       "goto": "hub"
+      },
+      "tonic": {
+       "say": [
+        "One Barnacle tonic! Drink it from your bag when you're feeling bashed. Tastes of seaweed and victory."
+       ],
+       "do": [
+        {
+         "coins": -8
+        },
+        {
+         "give": "tonic"
+        }
+       ],
+       "goto": "hub"
+      },
+      "lantern": {
+       "say": [
+        "A fine brass lantern. It lights up a much bigger circle around you when the sun goes down."
+       ],
+       "do": [
+        {
+         "coins": -25
+        },
+        {
+         "give": "lantern"
+        }
+       ],
+       "goto": "hub"
+      },
+      "locket": {
+       "say": [
+        "The heart locket! Wear it close and your heart grows sturdier. Only one in stock, and now it is yours."
+       ],
+       "do": [
+        {
+         "coins": -60
+        },
+        {
+         "give": "locket"
+        },
+        {
+         "maxHp": 2
+        },
+        {
+         "heal": true
+        },
+        {
+         "set": "bought_locket"
+        }
+       ],
+       "goto": "hub"
+      },
+      "broke": {
+       "say": [
+        "Ooh, not quite enough doubloons. Come back when your purse is heavier. I'll be here. I'm always here."
+       ],
+       "goto": "hub"
+      },
+      "bye": {
+       "say": [
+        "Mind the door, it sticks. So do I, occasionally."
+       ]
+      }
+     }
+    }
+   }
+  }
+ ],
+ "background": "#000000",
+ "playerStart": {
+  "x": 6,
+  "y": 8
+ }
+}

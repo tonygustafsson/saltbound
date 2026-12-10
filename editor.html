@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Saltbound editor</title>
+    <link rel="stylesheet" href="/src/editor/editor.css" />
+  </head>
+  <body>
+    <header>
+      <strong class="brand">Saltbound editor</strong>
+      <nav class="tabs">
+        <button data-tab="map" class="active">Map</button>
+        <button data-tab="sprites">Sprites</button>
+      </nav>
+      <span class="sep"></span>
+      <label>Map <select id="map-select"></select></label>
+      <button id="new-map">New map</button>
+      <span class="sep"></span>
+      <button id="save" class="primary" title="Ctrl+S">Save all</button>
+      <button id="play" title="P plays from the cell under the mouse">Play-test ▶</button>
+      <label class="check"><input type="checkbox" id="play-sword" checked /> start with sword</label>
+      <span id="status"></span>
+    </header>
+
+    <main id="map-view">
+      <aside class="left">
+        <section>
+          <h3>Tools</h3>
+          <div class="tools" id="map-tools"></div>
+          <h3>Layer</h3>
+          <div class="tools" id="layers"></div>
+          <label class="check"><input type="checkbox" id="show-grid" checked /> Grid (G)</label>
+          <label class="check"><input type="checkbox" id="show-overlay" checked /> Show overlay</label>
+          <label class="check"><input type="checkbox" id="show-solid" /> Show solid tiles</label>
+        </section>
+        <section id="palette"></section>
+      </aside>
+      <section class="centre">
+        <canvas id="map-canvas"></canvas>
+        <div class="hint">Left: use tool · Right or middle drag: pan · Wheel: zoom · Ctrl+Z / Ctrl+Y: undo / redo · Del: delete entity</div>
+      </section>
+      <aside class="right" id="props"></aside>
+    </main>
+
+    <main id="sprite-view" hidden>
+      <aside class="left">
+        <section>
+          <h3>Sprites</h3>
+          <input id="sprite-filter" placeholder="Filter…" />
+          <div class="row">
+            <button id="sprite-new">New</button>
+            <button id="sprite-dup">Duplicate</button>
+            <button id="sprite-del">Delete</button>
+          </div>
+          <div id="sprite-list"></div>
+        </section>
+      </aside>
+      <section class="centre painter">
+        <canvas id="paint-canvas"></canvas>
+        <div class="frames-bar">
+          <div id="frames"></div>
+          <div class="row">
+            <button id="frame-add">+ Frame</button>
+            <button id="frame-dup">Duplicate frame</button>
+            <button id="frame-del">Delete frame</button>
+            <button id="frame-left">◀</button>
+            <button id="frame-right">▶</button>
+            <label>FPS <input id="sprite-fps" type="number" min="0" max="30" /></label>
+            <label>Size <input id="sprite-w" type="number" min="1" max="128" /> × <input id="sprite-h" type="number" min="1" max="128" /></label>
+            <button id="sprite-resize">Resize</button>
+          </div>
+        </div>
+      </section>
+      <aside class="right">
+        <section>
+          <h3>Tools</h3>
+          <div class="tools" id="paint-tools"></div>
+          <label class="check"><input type="checkbox" id="onion" /> Onion skin</label>
+          <label class="check"><input type="checkbox" id="paint-grid" checked /> Grid</label>
+          <label class="check"><input type="checkbox" id="tile-grid" checked /> 16px tile lines</label>
+        </section>
+        <section>
+          <h3>Palette</h3>
+          <div class="current-colours">
+            <div><span id="col-primary" class="swatch big"></span>Left</div>
+            <div><span id="col-secondary" class="swatch big"></span>Right</div>
+          </div>
+          <div id="swatches"></div>
+          <label>Edit left colour <input type="color" id="col-edit" /></label>
+          <button id="col-add">Add colour</button>
+          <p class="note">Changing a palette colour changes it in every sprite.</p>
+        </section>
+        <section>
+          <h3>Preview</h3>
+          <canvas id="preview" width="128" height="128"></canvas>
+        </section>
+        <section>
+          <h3>Use as tiles</h3>
+          <p class="note">Adds tile definitions (one per 16×16 cell) so this sprite shows up in the map palette.</p>
+          <button id="make-tiles">Make tiles from sprite</button>
+        </section>
+      </aside>
+    </main>
+    <script type="module" src="/src/editor/main.ts"></script>
+  </body>
+</html>

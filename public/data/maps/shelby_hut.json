@@ -1,0 +1,411 @@
+{
+ "id": "shelby_hut",
+ "name": "Shelby's",
+ "width": 12,
+ "height": 10,
+ "ground": [
+  45,
+  45,
+  45,
+  45,
+  45,
+  45,
+  45,
+  45,
+  45,
+  45,
+  45,
+  45,
+  45,
+  48,
+  48,
+  46,
+  100,
+  46,
+  46,
+  101,
+  46,
+  48,
+  48,
+  45,
+  45,
+  49,
+  49,
+  49,
+  49,
+  49,
+  49,
+  49,
+  49,
+  49,
+  49,
+  45,
+  45,
+  52,
+  41,
+  41,
+  41,
+  41,
+  41,
+  41,
+  41,
+  42,
+  52,
+  45,
+  45,
+  41,
+  42,
+  41,
+  41,
+  41,
+  41,
+  41,
+  42,
+  42,
+  41,
+  45,
+  45,
+  41,
+  41,
+  43,
+  43,
+  43,
+  43,
+  43,
+  43,
+  41,
+  42,
+  45,
+  45,
+  41,
+  41,
+  43,
+  43,
+  43,
+  43,
+  43,
+  43,
+  41,
+  42,
+  45,
+  45,
+  102,
+  42,
+  43,
+  43,
+  43,
+  43,
+  43,
+  43,
+  42,
+  102,
+  45,
+  45,
+  42,
+  41,
+  41,
+  41,
+  41,
+  41,
+  42,
+  41,
+  41,
+  41,
+  45,
+  45,
+  45,
+  45,
+  45,
+  45,
+  45,
+  44,
+  45,
+  45,
+  45,
+  45,
+  45
+ ],
+ "overlay": [
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
+ "entities": [
+  {
+   "id": "door_out",
+   "type": "door",
+   "x": 6,
+   "y": 9,
+   "props": {
+    "targetMap": "island",
+    "targetX": 126,
+    "targetY": 48,
+    "facing": "down"
+   }
+  },
+  {
+   "id": "shelby_hut_1",
+   "type": "sign",
+   "x": 1,
+   "y": 1,
+   "props": {
+    "lines": [
+     "Rows of shells, sorted by size, colour and how much they remind Shelby of his aunt."
+    ]
+   }
+  },
+  {
+   "id": "shelby_hut_2",
+   "type": "sign",
+   "x": 4,
+   "y": 1,
+   "props": {
+    "lines": [
+     "A map of Biscuit Island. Eight little circles have been drawn on it, then rubbed out. Sneaky."
+    ]
+   }
+  },
+  {
+   "id": "shelby_hut_3",
+   "type": "sign",
+   "x": 1,
+   "y": 7,
+   "props": {
+    "lines": [
+     "A velvet cushion with eight little dents in it. Waiting."
+    ]
+   }
+  },
+  {
+   "id": "shelby_hut_4",
+   "type": "npc",
+   "x": 6,
+   "y": 4,
+   "props": {
+    "name": "Shelby",
+    "sprite": "turtle",
+    "portrait": "turtle_portrait",
+    "lines": [
+     "Hello."
+    ],
+    "dialogue": {
+     "start": [
+      {
+       "if": {
+        "flag": "shelby_done"
+       },
+       "goto": "done"
+      },
+      {
+       "if": {
+        "count": {
+         "gem": 8
+        }
+       },
+       "goto": "reward"
+      },
+      {
+       "if": {
+        "notFlag": "met_shelby"
+       },
+       "goto": "intro"
+      },
+      {
+       "goto": "hub"
+      }
+     ],
+     "nodes": {
+      "intro": {
+       "say": [
+        "Eh? Oh, a visitor. Do come in. Mind the shells.",
+        "I'm Shelby. I've lived on this island for one hundred and twelve years, and I collect gems.",
+        "Eight of them are hidden around Biscuit Island. Some sparkle in plain sight. Some hide under cracked rocks. One or two are... elsewhere."
+       ],
+       "do": [
+        {
+         "set": "met_shelby"
+        }
+       ],
+       "goto": "hub"
+      },
+      "hub": {
+       "say": [
+        "You have {gem} of 8 gems. Bring me all eight and I'll make it worth your while."
+       ],
+       "choices": [
+        {
+         "text": "Any hints?",
+         "goto": "hints"
+        },
+        {
+         "text": "Bye, Shelby.",
+         "goto": "bye"
+        }
+       ]
+      },
+      "hints": {
+       "say": [
+        "Look in the jungles, on the southern sands, in the old smugglers' cave on the west side, and under anything cracked.",
+        "And Marrowbone's old hut up north was always locked tight. Perhaps try a louder knock?"
+       ],
+       "goto": "hub"
+      },
+      "reward": {
+       "say": [
+        "Eight gems! All of them! In a hundred and twelve years nobody has ever... well, I never asked anybody.",
+        "Here. A turtle's blessing: a sturdier heart for a brave little pirate."
+       ],
+       "do": [
+        {
+         "take": "gem",
+         "n": 8
+        },
+        {
+         "maxHp": 2
+        },
+        {
+         "heal": true
+        },
+        {
+         "set": "shelby_done"
+        }
+       ]
+      },
+      "done": {
+       "say": [
+        "My collection is complete. I shall stare at it for the next fifty years. Thank you, Wren."
+       ]
+      },
+      "bye": {
+       "say": [
+        "Take your time. I always do."
+       ]
+      }
+     }
+    }
+   }
+  }
+ ],
+ "background": "#000000",
+ "playerStart": {
+  "x": 6,
+  "y": 8
+ }
+}

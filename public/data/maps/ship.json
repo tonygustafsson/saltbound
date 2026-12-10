@@ -1,0 +1,377 @@
+{
+ "id": "ship",
+ "name": "The Leaky Teapot II",
+ "width": 12,
+ "height": 9,
+ "ground": [
+  45,
+  45,
+  45,
+  45,
+  45,
+  45,
+  45,
+  45,
+  45,
+  45,
+  45,
+  45,
+  45,
+  99,
+  46,
+  100,
+  46,
+  99,
+  46,
+  101,
+  46,
+  48,
+  99,
+  45,
+  45,
+  49,
+  49,
+  49,
+  49,
+  49,
+  49,
+  49,
+  49,
+  49,
+  49,
+  45,
+  45,
+  140,
+  140,
+  41,
+  41,
+  42,
+  42,
+  41,
+  41,
+  52,
+  53,
+  45,
+  45,
+  41,
+  42,
+  41,
+  103,
+  102,
+  41,
+  42,
+  41,
+  42,
+  53,
+  45,
+  45,
+  41,
+  42,
+  42,
+  41,
+  43,
+  43,
+  43,
+  43,
+  41,
+  41,
+  45,
+  45,
+  42,
+  41,
+  41,
+  41,
+  43,
+  43,
+  43,
+  43,
+  42,
+  42,
+  45,
+  45,
+  41,
+  41,
+  41,
+  42,
+  42,
+  42,
+  41,
+  42,
+  41,
+  41,
+  45,
+  45,
+  45,
+  45,
+  45,
+  45,
+  45,
+  44,
+  45,
+  45,
+  45,
+  45,
+  45
+ ],
+ "overlay": [
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
+ "entities": [
+  {
+   "id": "ship_1",
+   "type": "door",
+   "x": 6,
+   "y": 8,
+   "props": {
+    "targetMap": "island",
+    "targetX": 7,
+    "targetY": 49,
+    "facing": "right",
+    "ashore": true
+   }
+  },
+  {
+   "id": "ship_2",
+   "type": "sign",
+   "x": 7,
+   "y": 3,
+   "props": {
+    "name": "Ship's wheel",
+    "sprite": "ship_wheel",
+    "lines": [],
+    "dialogue": {
+     "start": [
+      {
+       "if": {
+        "flag": "ship_patched"
+       },
+       "goto": "helm"
+      },
+      {
+       "if": {
+        "has": "treasure"
+       },
+       "goto": "patch"
+      },
+      {
+       "goto": "stuck"
+      }
+     ],
+     "nodes": {
+      "stuck": {
+       "say": [
+        "You give the wheel a hopeful spin. The Leaky Teapot II gurgles sadly.",
+        "She's not going anywhere until that hole is patched. And patches cost doubloons. Lots of them. Treasure-chest amounts."
+       ]
+      },
+      "patch": {
+       "say": [
+        "With Marrowbone's gold you can patch her up properly.",
+        "You spend an afternoon hammering, tarring and muttering. Mostly muttering. The old sock is retired with full honours.",
+        "The Leaky Teapot II is seaworthy again! Well. Less leaky."
+       ],
+       "do": [
+        {
+         "set": "ship_patched"
+        }
+       ],
+       "goto": "helm"
+      },
+      "helm": {
+       "say": [
+        "Where to, Captain?"
+       ],
+       "choices": [
+        {
+         "text": "Open the sea chart.",
+         "goto": "chart"
+        },
+        {
+         "text": "Stay here for now.",
+         "goto": "stay"
+        }
+       ]
+      },
+      "chart": {
+       "say": [
+        "You unroll the sea chart across the table."
+       ],
+       "do": [
+        {
+         "chart": true
+        }
+       ]
+      },
+      "stay": {
+       "say": [
+        "The wheel creaks patiently. The sea will wait."
+       ]
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "ship_3",
+   "type": "sign",
+   "x": 1,
+   "y": 3,
+   "props": {
+    "lines": [
+     "Your hammock. It smells of seaweed and adventure. Mostly seaweed."
+    ]
+   }
+  },
+  {
+   "id": "ship_4",
+   "type": "sign",
+   "x": 5,
+   "y": 4,
+   "props": {
+    "lines": [
+     "A sea chart of Biscuit Island. Someone has drawn a little crab wearing a hat in one corner. It was you."
+    ]
+   }
+  },
+  {
+   "id": "ship_5",
+   "type": "sign",
+   "x": 3,
+   "y": 1,
+   "props": {
+    "lines": [
+     "Your map collection. All of them say \"HERE BE TREASURE\". None of them were right. Yet."
+    ]
+   }
+  },
+  {
+   "id": "ship_6",
+   "type": "sign",
+   "x": 10,
+   "y": 3,
+   "props": {
+    "lines": [
+     "A barrel of ship's biscuits. Empty, apart from one very determined weevil."
+    ]
+   }
+  }
+ ],
+ "background": "#000000",
+ "playerStart": {
+  "x": 6,
+  "y": 5
+ },
+ "intro": [
+  "Land ho! After forty days at sea, your little ship, the Leaky Teapot II, has finally reached Biscuit Island.",
+  "Well, most of her has. She sprang a leak on the way in, and she won't sail again until she's properly patched.",
+  "You're Wren, the smallest pirate on the seven seas. Patches cost doubloons, and they say there's treasure on this island...",
+  "Walk up to things and press E to talk or look. Press I to look in your bag. The door at the bottom takes you ashore."
+ ]
+}
