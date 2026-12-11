@@ -1,13 +1,27 @@
+import { prefs } from './prefs.ts';
+
 /** Tiny WebAudio synth for retro sound effects. */
 let ctx: AudioContext | null = null;
+/** Every sound effect goes through this, so one setting turns them all up or down. */
+let out: GainNode | null = null;
 
 export function unlockAudio() {
-  if (!ctx) ctx = new AudioContext();
+  if (!ctx) {
+    ctx = new AudioContext();
+    out = ctx.createGain();
+    out.connect(ctx.destination);
+    setSoundVolume();
+  }
   if (ctx.state === 'suspended') void ctx.resume();
 }
 
+/** Applies the sound effects volume from the options (8 of 10 is how they were made). */
+export function setSoundVolume() {
+  if (out && ctx) out.gain.setValueAtTime(prefs.sound / 8, ctx.currentTime);
+}
+
 function tone(freq: number, dur: number, type: OscillatorType = 'square', vol = 0.06, slideTo?: number, delay = 0) {
-  if (!ctx) return;
+  if (!ctx || !out || prefs.sound === 0) return;
   const t = ctx.currentTime + delay;
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
@@ -16,13 +30,13 @@ function tone(freq: number, dur: number, type: OscillatorType = 'square', vol = 
   if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
   gain.gain.setValueAtTime(vol, t);
   gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  osc.connect(gain).connect(ctx.destination);
+  osc.connect(gain).connect(out);
   osc.start(t);
   osc.stop(t + dur + 0.02);
 }
 
 function noise(dur: number, vol = 0.1, freq = 1800) {
-  if (!ctx) return;
+  if (!ctx || !out || prefs.sound === 0) return;
   const t = ctx.currentTime;
   const buf = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * dur), ctx.sampleRate);
   const data = buf.getChannelData(0);
@@ -36,7 +50,7 @@ function noise(dur: number, vol = 0.1, freq = 1800) {
   const gain = ctx.createGain();
   gain.gain.setValueAtTime(vol, t);
   gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  src.connect(filter).connect(gain).connect(ctx.destination);
+  src.connect(filter).connect(gain).connect(out);
   src.start(t);
 }
 
@@ -108,21 +122,31 @@ function playNext() {
   current = pickNext();
   if (!song) {
     song = new Audio();
-    song.volume = 0.35;
+    song.volume = musicLevel();
     song.addEventListener('ended', () => playNext());
     // a song that fails to load is skipped, not retried forever
-    song.addEventListener('error', () => setTimeout(() => !music.muted && playNext(), 1000));
+    song.addEventListener('error', () => setTimeout(() => !music.muted && prefs.music > 0 && playNext(), 1000));
   }
   song.src = import.meta.env.BASE_URL + 'music/' + SONGS[current];
-  if (!music.muted) void song.play().catch(() => {});
+  if (!music.muted && prefs.music > 0) void song.play().catch(() => {});
 }
+
+/** The music volume from the options: 7 of 10 is how loud it was before there were options. */
+const musicLevel = () => (prefs.music / 10) * 0.5;
 
 export const music = {
   muted: localStorage.getItem(MUTE_KEY) === '1',
   start() {
-    if (this.muted) return;
+    if (this.muted || prefs.music === 0) return;
     if (!song) playNext();
     else if (song.paused) void song.play().catch(() => {});
+  },
+  /** Applies the music volume from the options. At 0 the song pauses, so it costs nothing. */
+  setVolume() {
+    if (!song) return this.start();
+    song.volume = musicLevel();
+    if (prefs.music === 0) song.pause();
+    else this.start();
   },
   toggle() {
     this.muted = !this.muted;

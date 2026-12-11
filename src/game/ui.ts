@@ -1,8 +1,9 @@
 import { CHAR_W, drawText, LINE_H, textWidth, wrap } from '../shared/font.ts';
 import type { SpriteBank } from '../shared/sprites.ts';
 import { sfx } from './audio.ts';
-import { SLOT_KEYS, type Input } from './input.ts';
+import { keyName, keyFor, shortKey, slotKey, type Input } from './input.ts';
 import { canSlot, ITEMS } from './items.ts';
+import { textRate } from './prefs.ts';
 import { STAGE_W, stageX, stageY, view } from './view.ts';
 
 const panels = new Map<string, HTMLCanvasElement>();
@@ -14,7 +15,7 @@ export const hints = { touch: false };
  * Darkens the whole view behind a menu. Menus are drawn on the centred
  * 320 x 180 stage (see view.ts), so the view starts left of and above it.
  */
-function dimView(ctx: CanvasRenderingContext2D) {
+export function dimView(ctx: CanvasRenderingContext2D) {
   ctx.fillStyle = 'rgba(8,6,16,0.6)';
   ctx.fillRect(-stageX(), -stageY(), view.w, view.h);
 }
@@ -139,7 +140,7 @@ export class Dialogue {
     if (!this.active) return;
     this.blink += dt;
     const before = Math.floor(this.chars);
-    this.chars = Math.min(this.total, this.chars + dt * 48);
+    this.chars = Math.min(this.total, this.chars + dt * textRate());
     if (Math.floor(this.chars) !== before && Math.floor(this.chars) % 3 === 0) sfx.text();
     const ok = input.pressed('interact') || input.pressed('attack');
 
@@ -239,7 +240,7 @@ export function drawHud(
   ctx.translate(view.w - STAGE_W, 0);
   panel(ctx, 293, 4, 22, 22, true);
   if (weapon) bank.draw(ctx, ITEMS[weapon]?.icon ?? '', 0, 296, 7);
-  if (!hints.touch) drawText(ctx, 'SPC', 295, 29, weapon ? '#ffffff' : '#a08060', '#0b0b18');
+  if (!hints.touch) drawText(ctx, shortKey('attack'), 304 - Math.round(textWidth(shortKey('attack')) / 2), 29, weapon ? '#ffffff' : '#a08060', '#0b0b18');
   // the item keys, Q then R, left of the sword (each only once something is on it)
   slots.forEach((id, k) => {
     const def = id ? ITEMS[id] : undefined;
@@ -252,22 +253,29 @@ export function drawHud(
     bank.draw(ctx, def.icon, 0, x + 3, 7);
     ctx.globalAlpha = 1;
     if (def.stack) drawText(ctx, String(n), x + 20 - textWidth(String(n)), 18, '#ffffff', '#0b0b18');
-    const key = hints.touch ? String(k + 1) : SLOT_KEYS[k];
+    const key = hints.touch ? String(k + 1) : shortKey(k === 0 ? 'slot1' : 'slot2');
     drawText(ctx, key, x + 11 - Math.round(textWidth(key) / 2), 29, '#ffffff', '#0b0b18');
   });
-  if (!hints.touch && helpHint) drawText(ctx, 'H: help', 273, view.h - 10, '#c8b89a', '#0b0b18');
+    if (!hints.touch && helpHint) {
+    const hint = 'Esc: menu';
+    drawText(ctx, hint, 315 - textWidth(hint), view.h - 10, '#c8b89a', '#0b0b18');
+  }
   ctx.restore();
 }
 
 /** Small bouncing "E" bubble over something you can talk to or inspect. */
 export function drawTalkPrompt(ctx: CanvasRenderingContext2D, x: number, y: number, time: number) {
   const by = Math.round(y + Math.sin(time * 5) * 1.5);
+  // the bubble grows to fit the key's name, if E has been moved to a longer one
+  const key = hints.touch ? 'E' : shortKey('interact');
+  const tw = textWidth(key);
+  const half = Math.max(4, Math.ceil(tw / 2) + 2);
   ctx.fillStyle = '#0b0b18';
-  ctx.fillRect(x - 5, by - 1, 11, 11);
+  ctx.fillRect(x - half - 1, by - 1, half * 2 + 3, 11);
   ctx.fillStyle = '#fbf1dc';
-  ctx.fillRect(x - 4, by, 9, 9);
+  ctx.fillRect(x - half, by, half * 2 + 1, 9);
   ctx.fillRect(x - 1, by + 9, 3, 2);
-  drawText(ctx, 'E', x - 2, by + 1, '#140c1c');
+  drawText(ctx, key, x - Math.floor(tw / 2), by + 1, '#140c1c');
 }
 
 /** The inventory screen. */
@@ -300,7 +308,7 @@ export function drawInventory(
     }
     // which key it is on, in the top left corner
     const k = slots.indexOf(id);
-    if (k >= 0) drawText(ctx, hints.touch ? String(k + 1) : SLOT_KEYS[k], x, y - 1, '#ffe08a', '#0b0b18');
+    if (k >= 0) drawText(ctx, hints.touch ? String(k + 1) : shortKey(k === 0 ? 'slot1' : 'slot2'), x, y - 1, '#ffe08a', '#0b0b18');
   });
   const sel = ITEMS[items[selected]];
   if (sel) {
@@ -317,31 +325,37 @@ export function drawInventory(
           ? '1 / 2: put it on a button   Bag: close'
           : 'Pad: choose   Bag / Back: close'
       : sel?.food
-        ? 'E: eat   Q / R: put on a key   I: close'
+        ? `${k('interact')}: eat   ${k('slot1')} / ${k('slot2')}: put on a key   ${k('inventory')}: close`
         : slot
-          ? 'Q / R: put it on a key   I: close'
-          : 'Arrows: choose   I / Esc: close');
+          ? `${k('slot1')} / ${k('slot2')}: put it on a key   ${k('inventory')}: close`
+          : `Arrows: choose   ${k('inventory')} / Esc: close`);
   drawText(ctx, foot, 160 - Math.round(textWidth(foot) / 2), 150, message ? '#a8f0a0' : '#c8a878', '#0b0b18');
 }
 
-/** Every key, for the help screen (H). */
-const HELP_ROWS: [string, string][] = [
-  ['Arrows / WASD', 'Walk'],
-  ['Space', 'Sword'],
-  ['E / Enter', 'Talk, look, dig'],
-  ['Q / R', 'Use item'],
-  ['I / Tab', 'Bag, set Q / R'],
-  ['M', 'Map'],
-  ['N', 'Music'],
-  ['V', 'Effects'],
-  ['G', 'God mode'],
-  ['H', 'Help'],
-  ['Esc', 'Close'],
-];
+/** A key's name for hints, as the player has set it (Options > Keys). */
+const k = (a: Parameters<typeof keyFor>[0]) => keyName(keyFor(a));
+
+/** Every key, for the help screen (H), as the player has set them. */
+function helpRows(): [string, string][] {
+  return [
+    [`Arrows / ${k('up')}${k('left')}${k('down')}${k('right')}`, 'Walk'],
+    [k('attack'), 'Sword'],
+    [`${k('interact')} / Enter`, 'Talk, look, dig'],
+    [`${slotKey(0)} / ${slotKey(1)}`, 'Use item'],
+    [`${k('inventory')} / Tab`, `Bag, set ${slotKey(0)} / ${slotKey(1)}`],
+    [k('map'), 'Map'],
+    ['N', 'Music'],
+    ['V', 'Effects'],
+    ['G', 'God mode'],
+    [k('help'), 'Help'],
+    ['Esc', 'Menu, close'],
+  ];
+}
 
 /** The help screen (H): every key and what it does. */
 export function drawHelp(ctx: CanvasRenderingContext2D) {
   dimView(ctx);
+  const HELP_ROWS = helpRows();
   const row = 11;
   const h = HELP_ROWS.length * row + 52;
   const y0 = Math.round((180 - h) / 2);
@@ -360,7 +374,58 @@ export function drawHelp(ctx: CanvasRenderingContext2D) {
   });
   const editor = 'Level editor: /editor.html';
   drawText(ctx, editor, 160 - Math.round(textWidth(editor) / 2), y0 + h - 24, '#9a96d0', '#0b0b18');
-  const foot = 'H / Esc: close';
+  const foot = `${k('help')} / Esc: close`;
   drawText(ctx, foot, 160 - Math.round(textWidth(foot) / 2), y0 + h - 14, '#c8a878', '#0b0b18');
 }
 
+
+/**
+ * The name of a place, shown for a moment at the top when Wren arrives
+ * (the first time in each place, after every voyage, and on Continue).
+ */
+export class AreaBanner {
+  private name = '';
+  private t = -1;
+  private static readonly IN = 0.4;
+  private static readonly HOLD = 2.2;
+  private static readonly OUT = 0.6;
+
+  show(name: string) {
+    this.name = name;
+    this.t = 0;
+  }
+
+  hide() {
+    this.t = -1;
+  }
+
+  update(dt: number) {
+    if (this.t < 0) return;
+    this.t += dt;
+    if (this.t > AreaBanner.IN + AreaBanner.HOLD + AreaBanner.OUT) this.t = -1;
+  }
+
+  /** Drawn in view pixels, centred below the HUD. */
+  draw(ctx: CanvasRenderingContext2D) {
+    if (this.t < 0 || !this.name) return;
+    const { IN, HOLD, OUT } = AreaBanner;
+    const t = this.t;
+    // drops in a few pixels as it fades in, rises as it fades out
+    const k = t < IN ? t / IN : t < IN + HOLD ? 1 : 1 - (t - IN - HOLD) / OUT;
+    const ease = 1 - (1 - k) * (1 - k);
+    const w = textWidth(this.name) + 28;
+    const h = 17;
+    const x = Math.round((view.w - w) / 2);
+    const y = 34 + Math.round((ease - 1) * 6);
+    ctx.globalAlpha = Math.max(0, Math.min(1, ease));
+    panel(ctx, x, y, w, h, true);
+    // little gold studs at either end, like a sign nailed up
+    ctx.fillStyle = '#ffe08a';
+    ctx.fillRect(x + 6, y + 7, 3, 3);
+    ctx.fillRect(x + w - 9, y + 7, 3, 3);
+    // the letters appear one by one as it arrives
+    const shown = this.name.slice(0, Math.ceil(this.name.length * Math.min(1, t / (IN + 0.4))));
+    drawText(ctx, shown, x + 14, y + 5, '#ffe08a', '#0b0b18');
+    ctx.globalAlpha = 1;
+  }
+}

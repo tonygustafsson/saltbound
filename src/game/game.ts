@@ -14,12 +14,13 @@ import { FX, FX_LIST, saveFx, setAllFx, timed } from './fx/settings.ts';
 import { Title } from './title.ts';
 import { Voyage, type Pointer } from './voyage.ts';
 import { Minimap } from './minimap.ts';
-import { SLOT_KEYS, type Input } from './input.ts';
+import { slotKey, type Input } from './input.ts';
+import { PauseMenu } from './pause.ts';
 import { canSlot, ITEMS } from './items.ts';
 import { Player, PLAYER_H, PLAYER_W } from './player.ts';
-import { clearSave, packFog, readSave, SAVE_VERSION, unpackFog, writeSave, type SaveData } from './save.ts';
+import { clearSave, hasSave, packFog, readSave, SAVE_VERSION, unpackFog, writeSave, type SaveData } from './save.ts';
 import { runScript, scriptFor } from './script.ts';
-import { Dialogue, drawHelp, drawHud, drawInventory, drawTalkPrompt, hints, onStage } from './ui.ts';
+import { AreaBanner, Dialogue, drawHelp, drawHud, drawInventory, drawTalkPrompt, hints, onStage } from './ui.ts';
 import { overlap, World, type Box } from './world.ts';
 import { STAGE_H, stageX, view } from './view.ts';
 
@@ -27,7 +28,7 @@ const IRIS_TIME = 0.35;
 /** How far outside the screen (in pixels) things are still drawn: sprites stick out above their feet. */
 const CULL = 32;
 
-type State = 'title' | 'play' | 'dialogue' | 'inventory' | 'god' | 'map' | 'fx' | 'help' | 'transition' | 'dead' | 'chart' | 'voyage';
+type State = 'title' | 'play' | 'pause' | 'dialogue' | 'inventory' | 'god' | 'map' | 'fx' | 'help' | 'transition' | 'dead' | 'chart' | 'voyage';
 
 interface Shot {
   x: number;
@@ -167,6 +168,16 @@ export class Game {
   pointer: Pointer = { x: -1, y: -1, click: false };
   /** The last click was a finger: it leaves no hover behind once it has been read. */
   private fingerTap = false;
+  /** The pause menu (Esc). */
+  pause: PauseMenu;
+  /** The help screen was opened from the pause menu, so closing it goes back there. */
+  private helpFromPause = false;
+  /** The place name shown for a moment on arrival. */
+  banner = new AreaBanner();
+  /** The game was left for the title screen, so a new game has to be set up from scratch. */
+  private playedBefore = false;
+  /** Stepping ashore after a voyage (the island's name is shown every time). */
+  private landing = false;
 
   constructor(
     public ctx: CanvasRenderingContext2D,
@@ -175,6 +186,7 @@ export class Game {
     public input: Input,
   ) {
     this.dialogue.onPage = (page) => (this.player.holding = page?.item ?? null);
+    this.pause = new PauseMenu(input);
     this.minimap = new Minimap(tiles);
     const cv = ctx.canvas as HTMLCanvasElement;
     if (cv?.addEventListener) {
@@ -279,7 +291,7 @@ export class Game {
 
   /** Puts the item chosen in the bag on slot k, or takes it off if it is already there. */
   private assignSlot(k: number, id: string) {
-    const key = hints.touch ? `button ${k + 1}` : SLOT_KEYS[k];
+    const key = hints.touch ? `button ${k + 1}` : slotKey(k);
     if (!canSlot(id)) {
       this.invMsg = hints.touch ? "That can't go on a button." : "That can't go on a key.";
       return;
@@ -749,6 +761,12 @@ export class Game {
     this.coinDrops = [];
     this.checkpoint = spawn;
     this.doorLock = true;
+    // the place's name, the first time Wren is there and each time she lands on an island
+    const named = `named_${map.id}`;
+    if (map.name && (!this.flags.has(named) || this.landing)) this.banner.show(map.name);
+    else this.banner.hide();
+    this.landing = false;
+    this.flags.add(named);
     if (map.intro?.length && !this.flags.has(`intro_${map.id}`)) {
       this.flags.add(`intro_${map.id}`);
       this.pendingIntro = map.intro;
@@ -840,8 +858,12 @@ export class Game {
       const m = await this.getMap(id);
       this.fog.restore(id, unpackFog(packed, m.width * m.height));
     }
+    this.cheats = { invincible: false, noclip: false };
     const at = data.at;
-    this.enter(await this.getMap(at.map), { map: at.map, x: at.x, y: at.y, facing: at.facing ?? 'down' });
+    const m = await this.getMap(at.map);
+    this.enter(m, { map: at.map, x: at.x, y: at.y, facing: at.facing ?? 'down' });
+    // carrying on: say where Wren is
+    if (m.name) this.banner.show(m.name);
     this.state = 'play';
   }
 
@@ -855,10 +877,44 @@ export class Game {
   }
 
   /** Starts a new game from the title screen, wiping the saved one. */
-  private startNewGame() {
+  private async startNewGame() {
     clearSave();
+    // the page starts on a fresh game, but after "quit to title" the old one is still loaded
+    if (this.playedBefore) {
+      const m = await this.getMap('ship');
+      const s = m.playerStart ?? { x: 1, y: 1 };
+      await this.loadState({
+        version: SAVE_VERSION,
+        savedAt: 0,
+        at: { map: 'ship', x: s.x, y: s.y, facing: 'down' },
+        hp: 6,
+        maxHp: 6,
+        coins: 0,
+        inventory: [],
+        counts: {},
+        slots: [null, null],
+        flags: [],
+        shipAt: 'island',
+        tiles: {},
+        fog: {},
+      });
+    }
     this.saving = true;
     this.state = 'play';
+  }
+
+  /** Saves, then goes back to the title screen (pause menu). */
+  private quitToTitle() {
+    this.autosave();
+    this.playedBefore = true;
+    this.banner.hide();
+    this.dialogue.active = false;
+    this.title.setSaved(hasSave());
+    this.title.leaving = -1;
+    this.titleStarted = false;
+    this.titlePick = null;
+    this.pointer.click = false;
+    this.state = 'title';
   }
 
   private pickupFlag(e: Entity) {
@@ -981,6 +1037,7 @@ export class Game {
   update(dt: number) {
     this.syncDev();
     this.time += dt;
+    if (this.state === 'play' || this.state === 'dialogue') this.banner.update(dt);
     if (this.shakeT > 0) this.shakeT -= dt;
     const p = this.player;
     const input = this.input;
@@ -1017,7 +1074,7 @@ export class Game {
                 location.reload();
               },
             );
-          else this.startNewGame();
+          else void this.startNewGame();
         }
         return;
       }
@@ -1041,6 +1098,7 @@ export class Game {
           // black until the new island has loaded, then it irises in at the jetty
           this.trans = { t: IRIS_TIME, phase: 'out', target: { map: this.shipAt, x: 0, y: 0, facing: 'right' } };
           this.state = 'transition';
+          this.landing = true;
           this.goAshore(true);
         }
         return;
@@ -1050,6 +1108,13 @@ export class Game {
           this.pendingIntro = null;
           this.state = 'dialogue';
           this.dialogue.open(intro, {}, () => (this.state = 'play'));
+          break;
+        }
+        if (input.pressed('cancel')) {
+          this.state = 'pause';
+          this.pointer.click = false;
+          this.pause.saving = this.saving;
+          this.pause.open();
           break;
         }
         if (input.pressed('inventory')) {
@@ -1150,8 +1215,25 @@ export class Game {
         if (input.pressed('god') || input.pressed('cancel')) this.state = 'play';
         break;
       case 'help':
-        if (input.pressed('help') || input.pressed('cancel') || input.pressed('interact') || input.pressed('inventory')) this.state = 'play';
+        if (input.pressed('help') || input.pressed('cancel') || input.pressed('interact') || input.pressed('inventory')) {
+          if (this.helpFromPause) {
+            this.helpFromPause = false;
+            this.state = 'pause';
+            this.pause.reopen();
+          } else this.state = 'play';
+        }
         break;
+      case 'pause': {
+        const res = this.pause.update(input, this.pointer, dt);
+        if (this.pointer.click && this.fingerTap) this.pointer.x = this.pointer.y = -1;
+        this.pointer.click = false;
+        if (res === 'resume') this.state = 'play';
+        else if (res === 'help') {
+          this.helpFromPause = true;
+          this.state = 'help';
+        } else if (res === 'quit') this.quitToTitle();
+        break;
+      }
       case 'map':
         if (input.pressed('map') || input.pressed('cancel') || input.pressed('inventory') || input.pressed('interact')) this.state = 'play';
         break;
@@ -1390,12 +1472,14 @@ export class Game {
       if (t) drawTalkPrompt(ctx, Math.round(t.x - cx), Math.round(t.y - cy) - 14, this.time);
     }
 
+    if (this.state === 'play' || this.state === 'dialogue') this.banner.draw(ctx);
     drawHud(ctx, bank, this.player.hp, this.player.maxHp, this.coins, this.weapon(), this.slots, (id) => this.count(id), this.state === 'play');
     if (this.state === 'map') this.minimap.drawFull(ctx, map, this.fog.seenGrid(map), this.player.x / TILE, (this.player.y - 6) / TILE, this.doors, this.time);
     // the dialogue box sits at the bottom, in the middle; menus in the middle of the view
     onStage(ctx, () => this.dialogue.draw(ctx, bank), stageX(), view.h - STAGE_H);
     onStage(ctx, () => {
       if (this.state === 'help') drawHelp(ctx);
+      if (this.state === 'pause') this.pause.draw(ctx);
       if (this.state === 'inventory') drawInventory(ctx, bank, this.inventory, this.invIndex, this.coins, (id) => this.count(id), this.invMsg, this.slots);
     });
 

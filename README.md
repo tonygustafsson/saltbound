@@ -26,7 +26,7 @@ When you deploy, set `VITE_SITE_URL` (in `.env` or the host's environment) to th
 | Up and down | Choose an answer when a choice box is open |
 | Q and R | Use the item on that key. The bomb and slingshot go on a free key when you pick them up. Pebbles fly over water, hurt enemies and cut bushes. Bombs: drop one, then run |
 | I or Tab | Open the bag (items, counts and doubloons). Press Q or R on a bomb, the slingshot or food to put it on that key (press again to take it off). E eats food |
-| Esc | Close the bag or map, or leave a conversation |
+| Esc | Open the pause menu. In the bag, map or a conversation, it closes them instead |
 | M | Show the whole map (outdoor maps) |
 | N | Music on or off (remembered between visits) |
 | G | God mode panel, for trying things out (backtick also works on English keyboards) |
@@ -98,6 +98,22 @@ Two enemies live only here:
 - Toadstools sit still and look like ordinary mushrooms until you come close. Then they pop up, waddle after you and puff fans of stinging spores, which drift over anything. A cutlass or a pebble pops a spore. After a while out of reach, a toadstool settles back into the ground. 2 hits.
 
 Snakes and beetles live in the woods too, 26 enemies in all.
+
+## Pause menu and options
+
+Press Esc while walking about (or Back on a touch screen) to pause. The menu offers Resume, Options, Help and keys, and Save and quit to title (just "Quit to title" in test runs, which never save). Choosing New game on the title screen after quitting starts a fresh game, as it should.
+
+Options:
+
+- Music and Sounds set the volume from 0 (off) to 10. Sounds plays a coin as you change it, so you can hear the level. N still mutes the music.
+- Text speed sets how fast dialogue types out: Slow, Normal, Fast or Instant.
+- Keys lets you move any action (walking, sword, talk, bag, the two item keys, map and help) to another key. Pick a row, then press the new key, or Esc to keep the old one. If another action had that key, the two swap. The arrows, Enter, Tab, Esc, N, G, V and backtick can't be taken, so the menus always work. "Put the usual keys back" resets them. The HUD, help screen and hints show whichever keys you chose. Keys are hidden on touch screens.
+
+The options are kept in local storage under `saltbound.prefs`, apart from the saved game, so they stay when you start a new game. The menu lives in `src/game/pause.ts`, the options in `src/game/prefs.ts`.
+
+## Place names
+
+When Wren arrives somewhere for the first time, its name (from the map's name in the editor) appears for a few seconds below the HUD. Islands show their name every time she steps ashore after a voyage, and the current place is shown on Continue.
 
 ## Map
 

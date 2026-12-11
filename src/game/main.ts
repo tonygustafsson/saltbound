@@ -72,7 +72,7 @@ async function start() {
   };
   addEventListener('keydown', (e) => {
     // N: music on or off (M is the map)
-    if (e.code === 'KeyN' && !e.repeat && !(e.target as Element | null)?.closest?.('.devpanel')) music.toggle();
+    if (e.code === 'KeyN' && !e.repeat && !input.capturing && !(e.target as Element | null)?.closest?.('.devpanel')) music.toggle();
   });
   const game = new Game(ctx, bank, tiles, input);
   running = game;
