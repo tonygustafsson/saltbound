@@ -1,6 +1,6 @@
 /**
  * On/off switches for every graphical extra, so each can be tried, compared
- * and measured on its own (V opens the effects menu, ?bench=1 measures them).
+ * and measured on its own (V opens the effects panel, ?bench=1 measures them).
  */
 export const FX_LIST = [
   { key: 'dayNight', label: 'Day and night, with lights' },

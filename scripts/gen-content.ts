@@ -3754,10 +3754,9 @@ const shipCabin = (() => {
   setG(m, 6, H - 1, 'doormat');
   m.playerStart = { x: 6, y: 5 };
   m.intro = [
-    'Land ho! After forty days at sea, your little ship, the Leaky Teapot II, has finally reached Biscuit Island.',
-    "Well, most of her has. She sprang a leak on the way in, and she won't sail again until she's properly patched.",
-    "You're Wren, the smallest pirate on the seven seas. Patches cost doubloons, and they say there's treasure on this island...",
-    'Walk up to things and press E to talk or look. Press I to look in your bag. The door at the bottom takes you ashore.',
+    "Land ho! You're Wren, the smallest pirate on the seven seas, and your ship, the Leaky Teapot II, has reached Biscuit Island.",
+    "She sprang a leak on the way in. Patching her costs doubloons, and they say there's treasure on this island...",
+    'Press E to talk or look, and I to open your bag. The door at the bottom takes you ashore.',
   ];
   let n = 0;
   const ent = (e: Omit<Entity, 'id'>) => m.entities.push({ id: `ship_${++n}`, ...e } as Entity);

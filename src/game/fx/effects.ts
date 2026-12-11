@@ -142,6 +142,13 @@ export class Effects {
     this.lighting = new Lighting(viewW, viewH);
   }
 
+  /** Follows the view when the window changes size. */
+  resize(w: number, h: number) {
+    this.viewW = w;
+    this.viewH = h;
+    this.lighting.resize(w, h);
+  }
+
   // ------------------------------------------------------------ map setup
   /** Works out what each new map needs: its shoreline, buildings and which tiles are sand. */
   enter(g: Game, map: MapData) {

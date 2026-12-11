@@ -138,7 +138,7 @@ export async function runBench(game: Game, ctx: CanvasRenderingContext2D, onProg
       p.y = pos.y;
       p.facing = pos.facing;
       if (f % 24 === 0) game.input.press('attack');
-      if (f % 75 === 30) game.input.press('bomb');
+      if (f % 75 === 30) game.input.press(game.slots[0] === 'bomb' ? 'slot1' : 'slot2');
       // keep a few blobs nearby to hit
       if (f % 30 === 0 && game.enemies.filter((e) => Math.hypot(e.x - p.x, e.y - p.y) < 70).length < 3) {
         const tx = Math.floor(p.x / TILE) + (f % 60 === 0 ? 2 : -2);

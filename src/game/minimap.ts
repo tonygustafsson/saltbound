@@ -2,6 +2,7 @@ import { drawText, textWidth } from '../shared/font.ts';
 import type { TileSet } from '../shared/tiles.ts';
 import type { MapData } from '../shared/types.ts';
 import { panel } from './ui.ts';
+import { view } from './view.ts';
 
 type RGB = [number, number, number];
 
@@ -103,23 +104,28 @@ export class Minimap {
   /** The whole map, as big as fits on the screen. */
   drawFull(ctx: CanvasRenderingContext2D, map: MapData, seen: Uint8Array | null, px: number, py: number, doors: { x: number; y: number }[], time: number) {
     ctx.fillStyle = 'rgba(8,6,16,0.75)';
-    ctx.fillRect(0, 0, 320, 180);
-    const scale = Math.max(1, Math.floor(Math.min(304 / map.width, 140 / map.height)));
-    const w = map.width * scale;
-    const h = map.height * scale;
-    const X = Math.round((320 - w) / 2);
-    const Y = Math.round((180 - h) / 2) + 6;
-    panel(ctx, X - 6, Y - 18, w + 12, h + 30, true);
-    const title = map.name ?? map.id;
-    drawText(ctx, title, X, Y - 12, '#ffe08a', '#0b0b18');
-    drawText(ctx, 'N / Esc: close', X + w - textWidth('N / Esc: close'), Y - 12, '#c8b89a', '#0b0b18');
+    ctx.fillRect(0, 0, view.w, view.h);
+    // the panel fills the screen, so the title and the keys always fit along its top
+    panel(ctx, 4, 4, view.w - 8, view.h - 8, true);
+    const close = 'M / Esc: close';
+    drawText(ctx, map.name ?? map.id, 12, 9, '#ffe08a', '#0b0b18');
+    drawText(ctx, close, view.w - 12 - textWidth(close), 9, '#c8b89a', '#0b0b18');
+    // the map fills the space under that. The scale need not be a whole number:
+    // a tall map like Tanglewood would otherwise stay at one pixel per tile
+    const areaW = view.w - 20;
+    const areaH = view.h - 32;
+    const scale = Math.min(areaW / map.width, areaH / map.height);
+    const w = Math.round(map.width * scale);
+    const h = Math.round(map.height * scale);
+    const X = 10 + Math.round((areaW - w) / 2);
+    const Y = 22 + Math.round((areaH - h) / 2);
     if (this.stale || this.out.width !== map.width || this.out.height !== map.height) {
       this.render(map, seen, 0, 0, map.width, map.height, doors);
       this.stale = false;
     }
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(this.out, X, Y, w, h);
-    this.dot(ctx, X + Math.floor(px * scale), Y + Math.floor(py * scale), time, scale);
+    this.dot(ctx, X + Math.floor(px * scale), Y + Math.floor(py * scale), time, Math.max(2, Math.round(scale)));
   }
 
   private dot(ctx: CanvasRenderingContext2D, x: number, y: number, time: number, size = 1) {

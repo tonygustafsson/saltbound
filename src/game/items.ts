@@ -13,6 +13,16 @@ export interface ItemDef {
   coins?: number;
   /** Can be eaten from the bag: health restored (2 = one heart). */
   food?: number;
+  /** A tool used with a key (bombs, the slingshot). It goes on a free slot the first time you get it. */
+  tool?: boolean;
+  /** A shorter name for the touch buttons. */
+  short?: string;
+}
+
+/** Items you can put on the Q and R keys from the bag: tools and food. */
+export function canSlot(id: string | null | undefined): boolean {
+  const def = id ? ITEMS[id] : undefined;
+  return !!(def?.tool || def?.food);
 }
 
 /** Everything that can go in the inventory. */
@@ -93,14 +103,17 @@ export const ITEMS: Record<string, ItemDef> = {
     name: 'Bomb',
     icon: 'bomb_icon',
     desc: 'Round, black and grumpy. Breaks cracked rocks. Keep away from your face.',
-    hint: 'Press B to drop one, then run!',
+    hint: 'Press its key (Q or R, see the top right) to drop one, then run!',
     stack: true,
+    tool: true,
   },
   slingshot: {
     name: 'Slingshot',
     icon: 'slingshot_icon',
     desc: 'A forked stick and a stretchy band. Pebbles not included. (They are, actually. The beach is full of them.)',
-    hint: 'Press F to shoot pebbles at things far away.',
+    hint: 'Press its key (Q or R, see the top right) to shoot pebbles at things far away.',
+    tool: true,
+    short: 'Sling',
   },
   purse: {
     name: 'Purse of doubloons',
@@ -115,6 +128,7 @@ export const ITEMS: Record<string, ItemDef> = {
     stack: true,
     plural: 'Barnacle tonics',
     food: 6,
+    short: 'Tonic',
   },
   lantern: {
     name: 'Lantern',

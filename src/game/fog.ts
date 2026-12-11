@@ -75,6 +75,29 @@ export class Fog {
     return map.fog ? this.grid(map) : null;
   }
 
+  /** Follows the view when the window changes size. */
+  resize(w: number, h: number) {
+    this.viewW = this.buffer.width = w;
+    this.viewH = this.buffer.height = h;
+  }
+
+  /** Every map's explored grid, by map id (for saving). */
+  grids(): Map<string, Uint8Array> {
+    return this.seen;
+  }
+
+  /** Puts back a saved grid. One of the wrong size is replaced when the map is next drawn. */
+  restore(mapId: string, grid: Uint8Array) {
+    this.seen.set(mapId, grid);
+    this.last.map = '';
+  }
+
+  /** Forgets everything explored (a new game). */
+  clear() {
+    this.seen.clear();
+    this.last.map = '';
+  }
+
   /** Clears every cloud on the map (god mode). */
   revealAll(map: MapData) {
     this.grid(map).fill(255);

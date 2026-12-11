@@ -4,9 +4,13 @@ import { sfx } from './audio.ts';
 import { GULL_FRAMES, pixels, seeded } from './fx/art.ts';
 import type { Input } from './input.ts';
 import { hints, panel } from './ui.ts';
+import { MAX_W, stageX, stageY, view } from './view.ts';
 
+/** The sea chart is a 320 x 180 sheet, laid in the middle of the view on a table. */
 const W = 320;
 const H = 180;
+/** The table round the chart, on screens wider or taller than it. */
+const TABLE = '#3e2418';
 const HORIZON = 98;
 /** How long the sailing scene lasts, in seconds. */
 const SAIL_TIME = 6.5;
@@ -185,13 +189,13 @@ const SHIP_GLYPH = pixels(
 
 // ------------------------------------------------------------ the sailing scene
 function paintSky(): HTMLCanvasElement {
-  const [c, g] = canvas(W, HORIZON);
+  const [c, g] = canvas(MAX_W, HORIZON);
   const bands = ['#2e5cb4', '#3a6ac8', '#4a7ad0', '#5a8ad8', '#6c9ce0', '#80aee6', '#96c0ec', '#acd2f0', '#c4e2f4'];
   const bh = HORIZON / bands.length;
   for (let y = 0; y < HORIZON; y++) {
     const f = y / bh;
     const i = Math.floor(f);
-    for (let x = 0; x < W; x++) {
+    for (let x = 0; x < MAX_W; x++) {
       const next = f - i > 0.66 && (x + y) % 2 === 0;
       dot(g, x, y, bands[Math.min(bands.length - 1, i + (next ? 1 : 0))]);
     }
@@ -349,7 +353,7 @@ export class Voyage {
     const before = this.pick;
     if (input.pressed('right') || input.pressed('down')) this.pick = (this.pick + 1) % n;
     if (input.pressed('left') || input.pressed('up')) this.pick = (this.pick + n - 1) % n;
-    const over = this.portAt(pointer.x, pointer.y);
+    const over = this.portAt(pointer.x - stageX(), pointer.y - stageY());
     this.hover = over >= 0;
     if (over >= 0) this.pick = over;
     if (this.pick !== before) sfx.text();
@@ -394,6 +398,10 @@ export class Voyage {
   // ------------------------------------------------------------ drawing
   drawChart(ctx: CanvasRenderingContext2D) {
     const t = this.t;
+    ctx.fillStyle = TABLE;
+    ctx.fillRect(0, 0, view.w, view.h);
+    ctx.save();
+    ctx.translate(stageX(), stageY());
     ctx.drawImage(this.chart!, 0, 0);
     const here = PORTS[this.here];
     const pick = PORTS[this.pick];
@@ -443,11 +451,16 @@ export class Voyage {
         ? 'Choose another island. Esc: put the chart away.'
         : 'Arrows or click: choose. E or click: set sail!';
     drawText(ctx, line2, 14, 161, '#e8c890', '#2a1020');
+    ctx.restore();
   }
 
   drawSail(ctx: CanvasRenderingContext2D, bank: SpriteBank) {
     const t = this.sailT;
     const k = Math.min(1, t / SAIL_TIME);
+    // the sky and sea fill the whole view; the islands, ship and banner sit in the middle
+    const W = view.w;
+    const H = view.h;
+    const ox = stageX();
     ctx.drawImage(this.sky!, 0, 0);
     // clouds blow past (the ship sails left, so the world drifts right)
     const rows: [number, number, number][] = [
@@ -465,14 +478,15 @@ export class Voyage {
     // the island we left slips away to the right, the new one rises on the left
     const left = this.isles.get(PORTS[this.from].look)!;
     const ahead = this.isles.get(PORTS[this.to].look)!;
-    const lx = 190 + k * 220;
+    const lx = ox + 190 + k * 220;
     if (lx < W) ctx.drawImage(left, Math.round(lx), HORIZON - left.height + 2);
     const a = Math.max(0, (k - 0.35) / 0.65);
     if (a > 0) {
       const s = 0.55 + 0.6 * a;
       const aw = ahead.width * s;
       const ah = ahead.height * s;
-      ctx.drawImage(ahead, Math.round(-aw + a * (aw + 30)), Math.round(HORIZON - ah + 2), Math.round(aw), Math.round(ah));
+      // it comes in from the edge of the view and ends up where it would on a 320-wide screen
+      ctx.drawImage(ahead, Math.round(-aw + a * (aw + 30 + ox)), Math.round(HORIZON - ah + 2), Math.round(aw), Math.round(ah));
     }
     // the sea: bands scrolling right, nearer ones faster
     let y = HORIZON;
@@ -487,7 +501,7 @@ export class Voyage {
     }
     // the Leaky Teapot II, under full sail
     const ship = bank.frame('ship', 0);
-    const sx = 172 - k * 24;
+    const sx = ox + 172 - k * 24;
     const sy = 154 + Math.sin(t * 2.2) * 2.5;
     if (ship) {
       // her wake, trailing off behind the stern
@@ -500,11 +514,8 @@ export class Voyage {
         ctx.fillRect(Math.round(wx), Math.round(wy), 4 + (i % 3), 1);
       }
       ctx.globalAlpha = 1;
-      ctx.save();
-      ctx.translate(Math.round(sx), Math.round(sy));
-      ctx.rotate(Math.sin(t * 1.6) * 0.04);
-      ctx.drawImage(ship, -ship.width / 2, -ship.height + 8);
-      ctx.restore();
+      // drawn on whole pixels and never rotated, so the sprite moves as one piece
+      ctx.drawImage(ship, Math.round(sx - ship.width / 2), Math.round(sy) - ship.height + 8);
       // spray thrown up by the bow
       for (const s of this.sprays) {
         ctx.globalAlpha = 1 - s.t / 0.6;
@@ -527,11 +538,11 @@ export class Voyage {
 
     // where we are going, and how far along
     const title = `Sailing to ${PORTS[this.to].name}...`;
-    panel(ctx, 70, 6, 180, 26, true);
+    panel(ctx, ox + 70, 6, 180, 26, true);
     drawText(ctx, title, Math.round((W - textWidth(title)) / 2), 10, '#fff4d0', '#2a1020');
-    for (let x = 84; x <= 236; x += 4) dot(ctx, x, 25, '#c49a64');
-    dot(ctx, 236 - 1, 23, '#e45a3e', 3);
-    ctx.drawImage(SHIP_GLYPH, Math.round(84 + k * 140 - 6), 18);
+    for (let x = 84; x <= 236; x += 4) dot(ctx, ox + x, 25, '#c49a64');
+    dot(ctx, ox + 236 - 1, 23, '#e45a3e', 3);
+    ctx.drawImage(SHIP_GLYPH, Math.round(ox + 84 + k * 140 - 6), 18);
 
     // fade in at the start, out at the end
     const fade = t < 0.4 ? 1 - t / 0.4 : t > SAIL_TIME - 0.7 ? Math.min(1, (t - (SAIL_TIME - 0.7)) / 0.6) : 0;

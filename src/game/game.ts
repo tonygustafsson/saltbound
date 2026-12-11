@@ -8,25 +8,26 @@ import { sfx } from './audio.ts';
 import { Fog } from './fog.ts';
 import { Effects } from './fx/effects.ts';
 import type { Weather } from './fx/env.ts';
+import { type Control, DevPanel } from './devpanel.ts';
 import { drawSquashed } from './fx/juice.ts';
 import { FX, FX_LIST, saveFx, setAllFx, timed } from './fx/settings.ts';
 import { Title } from './title.ts';
 import { Voyage, type Pointer } from './voyage.ts';
 import { Minimap } from './minimap.ts';
-import type { Input } from './input.ts';
-import { ITEMS } from './items.ts';
+import { SLOT_KEYS, type Input } from './input.ts';
+import { canSlot, ITEMS } from './items.ts';
 import { Player, PLAYER_H, PLAYER_W } from './player.ts';
+import { clearSave, packFog, readSave, SAVE_VERSION, unpackFog, writeSave, type SaveData } from './save.ts';
 import { runScript, scriptFor } from './script.ts';
-import { Dialogue, drawFxMenu, drawGodMenu, drawHud, drawInventory, drawTalkPrompt } from './ui.ts';
+import { Dialogue, drawHelp, drawHud, drawInventory, drawTalkPrompt, hints, onStage } from './ui.ts';
 import { overlap, World, type Box } from './world.ts';
+import { STAGE_H, stageX, view } from './view.ts';
 
-export const VIEW_W = 320;
-export const VIEW_H = 180;
 const IRIS_TIME = 0.35;
 /** How far outside the screen (in pixels) things are still drawn: sprites stick out above their feet. */
 const CULL = 32;
 
-type State = 'title' | 'play' | 'dialogue' | 'inventory' | 'god' | 'map' | 'fx' | 'transition' | 'dead' | 'chart' | 'voyage';
+type State = 'title' | 'play' | 'dialogue' | 'inventory' | 'god' | 'map' | 'fx' | 'help' | 'transition' | 'dead' | 'chart' | 'voyage';
 
 interface Shot {
   x: number;
@@ -40,8 +41,7 @@ type DoorEntity = Entity & { type: 'door' };
 
 /** What god mode can hand out, one at a time (doubloons have their own row). */
 const GOD_ITEMS = Object.keys(ITEMS).filter((id) => !ITEMS[id].coins);
-/** The row of the god menu that gives items. */
-const GOD_ITEM_ROW = 2;
+const WEATHERS: Weather[] = ['clear', 'rain', 'storm'];
 
 /** Removes, in place, the entries that fail `keep` (no new array every frame). */
 function prune<T>(list: T[], keep: (item: T) => boolean) {
@@ -89,6 +89,8 @@ export class Game {
   time = 0;
   flags = new Set<string>();
   inventory: string[] = [];
+  /** What is on the Q and R keys (items picked in the bag), or null. */
+  slots: (string | null)[] = [null, null];
   /** How many of each stackable item (sticks, gems, bombs) you carry. */
   counts: Record<string, number> = {};
   coins = 0;
@@ -98,10 +100,8 @@ export class Game {
   /** God mode switches, for trying things out. */
   cheats = { invincible: false, noclip: false };
   mapList: string[] = [];
-  private godIndex = 0;
   private godMap = 0;
   private godItem = 0;
-  private godMsg = '';
   booms: { x: number; y: number; t: number }[] = [];
   private boomId = 0;
   world!: World;
@@ -113,7 +113,7 @@ export class Game {
   coinDrops: Coin[] = [];
   doors: DoorEntity[] = [];
   dialogue = new Dialogue();
-  fog = new Fog(VIEW_W, VIEW_H);
+  fog = new Fog(view.w, view.h);
   minimap: Minimap;
   particles: Particle[] = [];
   poofs: { x: number; y: number; t: number }[] = [];
@@ -137,11 +137,10 @@ export class Game {
   /** npcBoxes(), worked out once and reused until something in it changes. */
   private obstacles: Box[] | null = null;
   /** The graphical extras (V switches them on and off). */
-  fx = new Effects(VIEW_W, VIEW_H);
+  fx = new Effects(view.w, view.h);
   title = new Title();
   /** A few frames of freeze when the cutlass connects, so hits feel solid. */
   private hitStop = 0;
-  private fxIndex = 0;
   /** Set while the benchmark drives the game, so the normal loop keeps out of the way. */
   benchRunning = false;
   /** The sea chart and the sailing scene. */
@@ -152,6 +151,18 @@ export class Game {
   chartPending = false;
   /** The ship's own tiles on each map she can moor at, so they can come back after she sails. */
   private shipTiles = new Map<string, number[]>();
+  /**
+   * Autosave is on once a game has been picked on the title screen. It stays
+   * off in the editor's play-tests, the benchmark and ?state= test runs, so
+   * they never overwrite the player's saved game.
+   */
+  saving = false;
+  private saveT = 0;
+  /** What was picked on the title screen, while it fades out. */
+  private titlePick: 'continue' | 'new' | null = null;
+  private titleStarted = false;
+  /** Each map's tiles as loaded, to tell what the player has changed since. */
+  private pristine = new Map<string, number[]>();
   /** The mouse, in view pixels (the sea chart can be pointed at). */
   pointer: Pointer = { x: -1, y: -1, click: false };
   /** The last click was a finger: it leaves no hover behind once it has been read. */
@@ -169,8 +180,8 @@ export class Game {
     if (cv?.addEventListener) {
       const at = (e: MouseEvent) => {
         const r = cv.getBoundingClientRect();
-        this.pointer.x = ((e.clientX - r.left) * VIEW_W) / r.width;
-        this.pointer.y = ((e.clientY - r.top) * VIEW_H) / r.height;
+        this.pointer.x = ((e.clientX - r.left) * view.w) / r.width;
+        this.pointer.y = ((e.clientY - r.top) * view.h) / r.height;
       };
       // pointer events cover the mouse, fingers and pens alike
       cv.addEventListener('pointermove', at);
@@ -182,6 +193,13 @@ export class Game {
       // a lifted finger also "leaves", so only the mouse clears the hover this way
       cv.addEventListener('pointerleave', (e) => e.pointerType === 'mouse' && (this.pointer.x = this.pointer.y = -1));
     }
+  }
+
+  /** The window changed size, and with it the view (see view.ts). */
+  resize() {
+    this.fog.resize(view.w, view.h);
+    this.fx.resize(view.w, view.h);
+    if (this.world) this.updateCamera();
   }
 
   // ------------------------------------------------------------ sailing
@@ -221,7 +239,62 @@ export class Game {
   // ------------------------------------------------------------ inventory
   addItem(id: string, n = 1) {
     if (ITEMS[id]?.stack) this.counts[id] = (this.counts[id] ?? 0) + n;
-    if (!this.inventory.includes(id)) this.inventory.push(id);
+    const isNew = !this.inventory.includes(id);
+    if (isNew) this.inventory.push(id);
+    // the first time you get a tool (bombs, the slingshot), it goes on a free key
+    if (isNew && ITEMS[id]?.tool && !this.slots.includes(id)) {
+      const free = this.slots.indexOf(null);
+      if (free >= 0) this.slots[free] = id;
+    }
+  }
+
+  // ------------------------------------------------------------ the item keys
+  /** Uses whatever is on slot k (0 = Q, 1 = R). */
+  private useSlot(k: number) {
+    const id = this.slots[k];
+    if (!id) return;
+    const p = this.player;
+    if (this.count(id) <= 0) {
+      this.say(p.x, p.y - 26, `No ${(ITEMS[id].plural ?? ITEMS[id].name + 's').toLowerCase()} left.`);
+      return;
+    }
+    if (id === 'bomb') this.dropBomb();
+    else if (id === 'slingshot') this.shoot();
+    else if (ITEMS[id]?.food) {
+      const ate = this.eat(id);
+      this.say(p.x, p.y - 26, ate ? `+${ITEMS[id].food! / 2} ${ITEMS[id].food === 2 ? 'heart' : 'hearts'}` : "You're full.", ate ? '#a8f0a0' : '#ffffff');
+    }
+  }
+
+  /** Eats (or drinks) one of something. False if Wren is already at full health. */
+  private eat(id: string): boolean {
+    const p = this.player;
+    const food = ITEMS[id]?.food;
+    if (!food || p.hp >= p.maxHp) return false;
+    this.removeItem(id);
+    p.hp = Math.min(p.maxHp, p.hp + food);
+    sfx.munch();
+    return true;
+  }
+
+  /** Puts the item chosen in the bag on slot k, or takes it off if it is already there. */
+  private assignSlot(k: number, id: string) {
+    const key = hints.touch ? `button ${k + 1}` : SLOT_KEYS[k];
+    if (!canSlot(id)) {
+      this.invMsg = hints.touch ? "That can't go on a button." : "That can't go on a key.";
+      return;
+    }
+    if (this.slots[k] === id) {
+      this.slots[k] = null;
+      this.invMsg = `Taken off ${key}.`;
+    } else {
+      // already on the other key: the two swap
+      const other = this.slots.indexOf(id);
+      if (other >= 0) this.slots[other] = this.slots[k];
+      this.slots[k] = id;
+      this.invMsg = `${ITEMS[id].name} is on ${key}.`;
+    }
+    sfx.text();
   }
 
   removeItem(id: string, n = 1) {
@@ -282,120 +355,172 @@ export class Game {
   }
 
   // ------------------------------------------------------------ god mode
-  private godOptions(): { label: string; run?: () => void }[] {
+  // ------------------------------------------------------------ developer panels
+  // God mode (G) and effects (V) are HTML panels over the game (see devpanel.ts):
+  // tools for trying things out, not part of the game. The game pauses under them.
+  private dev = new DevPanel(() => (this.state = 'play'));
+
+  /** Shows the panel that goes with the state, or none. */
+  private syncDev() {
+    const want = this.state === 'god' ? 'God mode' : this.state === 'fx' ? 'Effects' : null;
+    if (want === this.dev.openTitle) return;
+    if (!want) this.dev.hide();
+    else if (this.state === 'god') this.dev.show({ title: 'God mode', key: 'KeyG', controls: () => this.godControls() });
+    else this.dev.show({ title: 'Effects', key: 'KeyV', controls: () => this.fxControls() });
+  }
+
+  private godControls(): Control[] {
     const p = this.player;
-    const on = (b: boolean) => (b ? 'ON' : 'OFF');
+    const env = this.fx.env;
+    const maps = this.mapList.length ? this.mapList : [this.world.map.id];
     return [
-      { label: `Invincible: ${on(this.cheats.invincible)}`, run: () => (this.cheats.invincible = !this.cheats.invincible) },
-      { label: `Walk through walls: ${on(this.cheats.noclip)}`, run: () => (this.cheats.noclip = !this.cheats.noclip) },
-      { label: `Give: < ${ITEMS[GOD_ITEMS[this.godItem]].name} >`, run: () => this.addItem(GOD_ITEMS[this.godItem]) },
-      { label: '+10 bombs', run: () => this.addItem('bomb', 10) },
-      { label: '+100 doubloons', run: () => (this.coins += 100) },
+      { kind: 'heading', label: 'Cheats' },
+      { kind: 'toggle', label: 'Invincible', get: () => this.cheats.invincible, set: (on) => (this.cheats.invincible = on) },
+      { kind: 'toggle', label: 'Walk through walls', get: () => this.cheats.noclip, set: (on) => (this.cheats.noclip = on) },
+      { kind: 'heading', label: 'Items and health' },
       {
+        kind: 'choose',
+        label: 'Item',
+        options: GOD_ITEMS.map((id) => ITEMS[id].name),
+        get: () => this.godItem,
+        set: (i) => (this.godItem = i),
+        button: 'Give',
+        run: (i) => {
+          this.addItem(GOD_ITEMS[i]);
+          sfx.coin();
+          return `Got 1 ${ITEMS[GOD_ITEMS[i]].name}.`;
+        },
+      },
+      {
+        kind: 'button',
+        label: '+10 bombs',
+        run: () => {
+          this.addItem('bomb', 10);
+          return `${this.count('bomb')} bombs.`;
+        },
+      },
+      {
+        kind: 'button',
+        label: '+100 doubloons',
+        run: () => {
+          this.coins += 100;
+          return `${this.coins} doubloons.`;
+        },
+      },
+      {
+        kind: 'button',
         label: 'Extra heart',
         run: () => {
           p.maxHp += 2;
           p.hp = p.maxHp;
+          return `${p.maxHp / 2} hearts.`;
         },
       },
-      { label: 'Full health', run: () => (p.hp = p.maxHp) },
-      { label: 'Clear the fog on this map', run: () => this.fog.revealAll(this.world.map) },
       {
-        label: 'Defeat every enemy here',
+        kind: 'button',
+        label: 'Full health',
         run: () => {
+          p.hp = p.maxHp;
+          return 'Full health.';
+        },
+      },
+      { kind: 'heading', label: 'This map' },
+      {
+        kind: 'button',
+        label: 'Clear the fog',
+        run: () => {
+          this.fog.revealAll(this.world.map);
+          return 'Fog cleared.';
+        },
+      },
+      {
+        kind: 'button',
+        label: 'Defeat every enemy',
+        run: () => {
+          const n = this.enemies.length;
           for (const e of this.enemies) this.burst(e.x, e.y - 6, e.colours);
           this.enemies = [];
-        },
-      },
-      { label: `Time: ${this.fx.env.label()} (+3 hours)`, run: () => (this.fx.env.dayT = (this.fx.env.dayT + 0.125) % 1) },
-      {
-        label: `Weather: ${this.fx.env.weather} (change)`,
-        run: () => {
-          const order: Weather[] = ['clear', 'rain', 'storm'];
-          this.fx.env.setWeather(order[(order.indexOf(this.fx.env.weather) + 1) % 3], true);
+          return n === 1 ? '1 enemy defeated.' : `${n} enemies defeated.`;
         },
       },
       {
+        kind: 'choose',
+        label: 'Go to map',
+        options: maps,
+        get: () => this.godMap,
+        set: (i) => (this.godMap = i),
+        button: 'Go',
+        run: (i) => {
+          const id = maps[i];
+          this.state = 'play';
+          this.getMap(id).then((m) => {
+            const s = m.playerStart ?? { x: Math.floor(m.width / 2), y: Math.floor(m.height / 2) };
+            this.travel({ map: id, x: s.x, y: s.y, facing: 'down' });
+          });
+        },
+      },
+      { kind: 'heading', label: 'World' },
+      {
+        kind: 'range',
+        label: 'Time',
+        min: 0,
+        max: 23,
+        get: () => Math.floor(env.dayT * 24 + 0.001) % 24,
+        // a little past the hour, so rounding never lands on the hour before
+        set: (h) => (env.dayT = (h + 0.01) / 24),
+        text: () => env.label(),
+      },
+      {
+        kind: 'choose',
+        label: 'Weather',
+        options: WEATHERS,
+        get: () => WEATHERS.indexOf(env.weather),
+        set: (i) => env.setWeather(WEATHERS[i], true),
+      },
+      {
+        kind: 'button',
         label: 'Patch the ship and open the sea chart',
         run: () => {
           this.flags.add('ship_patched');
           this.openChart();
         },
       },
-      { label: `Go to map: < ${this.mapList[this.godMap] ?? this.world.map.id} >` },
-      { label: 'Close' },
     ];
   }
 
-  private updateGod() {
-    const input = this.input;
-    const opts = this.godOptions();
-    if (input.pressed('down')) this.godIndex = (this.godIndex + 1) % opts.length;
-    if (input.pressed('up')) this.godIndex = (this.godIndex + opts.length - 1) % opts.length;
-    const mapRow = opts.length - 2;
-    const n = this.mapList.length;
-    // the item row: left and right choose what to give
-    if (this.godIndex === GOD_ITEM_ROW) {
-      const k = GOD_ITEMS.length;
-      if (input.pressed('right')) this.godItem = (this.godItem + 1) % k;
-      if (input.pressed('left')) this.godItem = (this.godItem + k - 1) % k;
-      if (input.pressed('right') || input.pressed('left')) this.godMsg = '';
-    }
-    if (this.godIndex === mapRow && n) {
-      if (input.pressed('right')) this.godMap = (this.godMap + 1) % n;
-      if (input.pressed('left')) this.godMap = (this.godMap + n - 1) % n;
-    }
-    if (input.pressed('god') || input.pressed('cancel') || input.pressed('inventory')) {
-      this.state = 'play';
-      return;
-    }
-    if (!input.pressed('interact') && !input.pressed('attack')) return;
-    const pick = opts[this.godIndex];
-    if (this.godIndex === mapRow) {
-      const id = this.mapList[this.godMap];
-      if (!id) return;
-      this.state = 'play';
-      this.getMap(id).then((m) => {
-        const s = m.playerStart ?? { x: Math.floor(m.width / 2), y: Math.floor(m.height / 2) };
-        this.travel({ map: id, x: s.x, y: s.y, facing: 'down' });
-      });
-      return;
-    }
-    if (!pick.run) {
-      this.state = 'play';
-      return;
-    }
-    pick.run();
-    if (this.state !== 'god') return;
-    sfx.coin();
-    this.godMsg = this.godIndex === GOD_ITEM_ROW ? `Got 1 ${ITEMS[GOD_ITEMS[this.godItem]].name}!` : 'Done!';
-  }
-
-  // ------------------------------------------------------------ effects menu
-  private fxRows(): { label: string; on?: boolean; run: () => void }[] {
+  private fxControls(): Control[] {
     return [
-      ...FX_LIST.map((f) => ({ label: f.label, on: FX[f.key], run: () => (FX[f.key] = !FX[f.key]) })),
-      { label: 'Everything on', run: () => setAllFx(true) },
-      { label: 'Everything off', run: () => setAllFx(false) },
-      { label: 'Measure what each one costs', run: () => (location.search = '?bench=1') },
-      { label: 'Close', run: () => (this.state = 'play') },
+      { kind: 'heading', label: 'Graphical extras (remembered between visits)' },
+      ...FX_LIST.map(
+        (f): Control => ({
+          kind: 'toggle',
+          label: f.label,
+          get: () => FX[f.key],
+          set: (on) => {
+            FX[f.key] = on;
+            saveFx();
+          },
+        }),
+      ),
+      { kind: 'heading', label: 'All at once' },
+      {
+        kind: 'button',
+        label: 'Everything on',
+        run: () => {
+          setAllFx(true);
+          saveFx();
+        },
+      },
+      {
+        kind: 'button',
+        label: 'Everything off',
+        run: () => {
+          setAllFx(false);
+          saveFx();
+        },
+      },
+      { kind: 'button', label: 'Measure what each one costs (reloads the page)', run: () => void (location.search = '?bench=1') },
     ];
-  }
-
-  private updateFxMenu() {
-    const input = this.input;
-    const rows = this.fxRows();
-    if (input.pressed('down')) this.fxIndex = (this.fxIndex + 1) % rows.length;
-    if (input.pressed('up')) this.fxIndex = (this.fxIndex + rows.length - 1) % rows.length;
-    if (input.pressed('fx') || input.pressed('cancel')) {
-      this.state = 'play';
-      return;
-    }
-    if (input.pressed('interact') || input.pressed('attack')) {
-      rows[this.fxIndex].run();
-      saveFx();
-      sfx.text();
-    }
   }
 
   // ------------------------------------------------------------ bombs
@@ -561,10 +686,10 @@ export class Game {
     this.floaters.push({ x, y, t: 0, text, colour });
   }
 
-  /** Only maps bigger than the screen have a map (N). */
+  /** Only maps bigger than the screen have a map (M). */
   hasMinimap() {
     const m = this.world.map;
-    return m.width * TILE > VIEW_W || m.height * TILE > VIEW_H;
+    return m.width * TILE > view.w || m.height * TILE > view.h;
   }
 
   /** The first weapon in the bag, if any. */
@@ -578,6 +703,7 @@ export class Game {
     if (!m) {
       m = await loadMap(id);
       this.maps.set(id, m);
+      this.pristine.set(id, m.ground.slice());
     }
     return m;
   }
@@ -630,6 +756,109 @@ export class Game {
     this.fog.reveal(map, p.x, p.y - 8);
     this.updateCamera();
     this.fx.enter(this, map);
+    this.autosave();
+  }
+
+  // ------------------------------------------------------------ saving
+  /**
+   * Everything needed to carry on later, as plain JSON (see SaveData).
+   * Also handy for tests: game.saveState() in the console shows the state now.
+   */
+  saveState(): SaveData {
+    const p = this.player;
+    const tiles: SaveData['tiles'] = {};
+    for (const [id, m] of this.maps) {
+      const orig = this.pristine.get(id);
+      if (!orig) continue;
+      const ground = m.ground.slice();
+      // a boulder still rolling counts as already there
+      if (this.world?.map === m) for (const s of this.slides) ground[s.ty * m.width + s.tx] = s.tile;
+      const mo = m.mooring;
+      const changed: [number, string][] = [];
+      for (let i = 0; i < ground.length; i++) {
+        if (ground[i] === orig[i]) continue;
+        // cut grass and bushes grow back, so they aren't kept (but a boulder pushed onto one is)
+        const cutTo = this.tiles.def(orig[i])?.cutTo;
+        if (cutTo && ground[i] === this.tiles.id(cutTo)) continue;
+        // the ship comes and goes with shipAt
+        const x = i % m.width;
+        const y = Math.floor(i / m.width);
+        if (mo && x >= mo.x && x < mo.x + mo.w && y >= mo.y && y < mo.y + mo.h) continue;
+        changed.push([i, this.tiles.def(ground[i])?.name ?? '']);
+      }
+      if (changed.length) tiles[id] = changed;
+    }
+    const fog: SaveData['fog'] = {};
+    for (const [id, grid] of this.fog.grids()) if (grid.some((v) => v > 0)) fog[id] = packFog(grid);
+    return {
+      version: SAVE_VERSION,
+      savedAt: Date.now(),
+      at: { map: this.world.map.id, x: Math.floor(p.x / TILE), y: Math.floor(p.y / TILE), facing: p.facing },
+      hp: p.hp,
+      maxHp: p.maxHp,
+      coins: this.coins,
+      inventory: [...this.inventory],
+      counts: { ...this.counts },
+      slots: [...this.slots],
+      flags: [...this.flags],
+      shipAt: this.shipAt,
+      tiles,
+      fog,
+    };
+  }
+
+  /**
+   * Puts the game in a saved state and starts playing there. Maps are loaded
+   * fresh, then the saved changes go on top. Tests can call it with any state
+   * (window.game.loadState({...})) to start at that point in the story.
+   */
+  async loadState(data: SaveData) {
+    this.flags = new Set(data.flags ?? []);
+    this.inventory = [...(data.inventory ?? [])];
+    this.counts = { ...(data.counts ?? {}) };
+    // saves (and hand-written test states) without slots get the tools put on the keys
+    this.slots = data.slots ? [data.slots[0] ?? null, data.slots[1] ?? null] : [null, null];
+    if (!data.slots) for (const id of this.inventory) if (ITEMS[id]?.tool && !this.slots.includes(id) && this.slots.includes(null)) this.slots[this.slots.indexOf(null)] = id;
+    this.coins = data.coins ?? 0;
+    this.shipAt = data.shipAt ?? 'island';
+    const p = this.player;
+    p.maxHp = data.maxHp ?? 6;
+    p.hp = Math.max(1, Math.min(p.maxHp, data.hp ?? p.maxHp));
+    p.invuln = 0;
+    p.holding = null;
+    this.slides = [];
+    this.pendingIntro = null;
+    this.maps.clear();
+    this.pristine.clear();
+    this.shipTiles.clear();
+    for (const [id, changes] of Object.entries(data.tiles ?? {})) {
+      const m = await this.getMap(id);
+      for (const [i, name] of changes) if (i >= 0 && i < m.ground.length) m.ground[i] = this.tiles.id(name);
+    }
+    this.fog.clear();
+    for (const [id, packed] of Object.entries(data.fog ?? {})) {
+      const m = await this.getMap(id);
+      this.fog.restore(id, unpackFog(packed, m.width * m.height));
+    }
+    const at = data.at;
+    this.enter(await this.getMap(at.map), { map: at.map, x: at.x, y: at.y, facing: at.facing ?? 'down' });
+    this.state = 'play';
+  }
+
+  /** Saves now, if saving is on and the game is somewhere it can be carried on from. */
+  autosave() {
+    this.saveT = 0;
+    if (!this.saving || !this.world || this.state === 'title' || this.state === 'dead' || this.player.hp <= 0) return;
+    // while sailing (and landing), shipAt is already the new island but Wren is still on the old one
+    if (this.state === 'chart' || this.state === 'voyage' || this.state === 'transition') return;
+    writeSave(this.saveState());
+  }
+
+  /** Starts a new game from the title screen, wiping the saved one. */
+  private startNewGame() {
+    clearSave();
+    this.saving = true;
+    this.state = 'play';
   }
 
   private pickupFlag(e: Entity) {
@@ -750,6 +979,7 @@ export class Game {
 
   // ------------------------------------------------------------ update
   update(dt: number) {
+    this.syncDev();
     this.time += dt;
     if (this.shakeT > 0) this.shakeT -= dt;
     const p = this.player;
@@ -760,17 +990,39 @@ export class Game {
       return;
     }
 
+    if (this.saving && this.state === 'play') {
+      this.saveT += dt;
+      if (this.saveT >= 10) this.autosave();
+    }
+
     switch (this.state) {
-      case 'title':
+      case 'title': {
         this.title.update(dt);
-        if (this.title.leaving < 0 && input.anyPressed()) {
+        const pick = this.title.choose(input, this.pointer);
+        if (pick) {
+          this.titlePick = pick;
           this.title.leaving = 0;
           sfx.door();
         }
-        if (this.title.done) this.state = 'play';
+        if (this.title.done && !this.titleStarted) {
+          this.titleStarted = true;
+          const saved = this.titlePick === 'continue' ? readSave() : null;
+          if (saved)
+            this.loadState(saved).then(
+              () => (this.saving = true),
+              // a save that no longer fits the game (a map renamed, say): drop it and start afresh
+              (err) => {
+                console.error('Could not load the saved game', err);
+                clearSave();
+                location.reload();
+              },
+            );
+          else this.startNewGame();
+        }
         return;
+      }
       case 'fx':
-        this.updateFxMenu();
+        if (input.pressed('fx') || input.pressed('cancel')) this.state = 'play';
         break;
       case 'chart': {
         const res = this.voyage.updateChart(input, this.pointer, dt);
@@ -805,6 +1057,11 @@ export class Game {
           this.invIndex = 0;
           break;
         }
+        if (input.pressed('help')) {
+          this.state = 'help';
+          sfx.text();
+          break;
+        }
         if (input.pressed('map') && this.hasMinimap()) {
           this.state = 'map';
           this.minimap.invalidate();
@@ -816,7 +1073,6 @@ export class Game {
         }
         if (input.pressed('god')) {
           this.state = 'god';
-          this.godMsg = '';
           const here = this.mapList.indexOf(this.world.map.id);
           if (here >= 0) this.godMap = here;
           break;
@@ -840,11 +1096,14 @@ export class Game {
 
         // slingshot
         if (this.shotCooldown > 0) this.shotCooldown -= dt;
-        if (input.pressed('shoot')) this.shoot();
         this.updateShots(dt);
 
+        // the item keys (bombs, the slingshot, food: whatever was put on them in the bag)
+        if (input.pressed('slot1')) this.useSlot(0);
+        if (input.pressed('slot2')) this.useSlot(1);
+        if (this.state !== 'play') break;
+
         // bombs
-        if (input.pressed('bomb')) this.dropBomb();
         prune(this.bombs, (b) => b.update(this, dt));
         if (this.state !== 'play') break;
 
@@ -888,7 +1147,10 @@ export class Game {
         this.dialogue.update(input, dt);
         break;
       case 'god':
-        this.updateGod();
+        if (input.pressed('god') || input.pressed('cancel')) this.state = 'play';
+        break;
+      case 'help':
+        if (input.pressed('help') || input.pressed('cancel') || input.pressed('interact') || input.pressed('inventory')) this.state = 'play';
         break;
       case 'map':
         if (input.pressed('map') || input.pressed('cancel') || input.pressed('inventory') || input.pressed('interact')) this.state = 'play';
@@ -896,13 +1158,13 @@ export class Game {
       case 'inventory': {
         const n = this.inventory.length;
         const sel = this.inventory[this.invIndex];
-        const food = ITEMS[sel]?.food;
-        if (food && input.pressed('interact')) {
-          if (p.hp >= p.maxHp) this.invMsg = "You're full. Save it for later.";
+        if (sel && (input.pressed('slot1') || input.pressed('slot2'))) {
+          this.assignSlot(input.pressed('slot1') ? 0 : 1, sel);
+          break;
+        }
+        if (ITEMS[sel]?.food && input.pressed('interact')) {
+          if (!this.eat(sel)) this.invMsg = "You're full. Save it for later.";
           else {
-            this.removeItem(sel);
-            p.hp = Math.min(p.maxHp, p.hp + food);
-            sfx.munch();
             this.invMsg = `Yum! You ate a ${ITEMS[sel].name.toLowerCase()}.`;
             if (this.invIndex >= this.inventory.length) this.invIndex = Math.max(0, this.inventory.length - 1);
           }
@@ -999,10 +1261,12 @@ export class Game {
     const p = this.player;
     const mw = this.world.pixelW;
     const mh = this.world.pixelH;
-    const fit = (target: number, size: number, view: number) =>
-      size <= view ? Math.floor((size - view) / 2) : Math.max(0, Math.min(size - view, Math.round(target)));
-    this.camX = fit(p.x - VIEW_W / 2, mw, VIEW_W);
-    this.camY = fit(p.y - 12 - VIEW_H / 2, mh, VIEW_H);
+    const fit = (target: number, size: number, span: number) =>
+      size <= span ? Math.floor((size - span) / 2) : Math.max(0, Math.min(size - span, Math.round(target)));
+    // whole-pixel offsets: with an odd view size, view.w / 2 ends in .5, and then the
+    // camera and the player round at different moments and the player jitters a pixel
+    this.camX = fit(p.x - Math.floor(view.w / 2), mw, view.w);
+    this.camY = fit(p.y - 12 - Math.floor(view.h / 2), mh, view.h);
   }
 
   // ------------------------------------------------------------ render
@@ -1024,10 +1288,10 @@ export class Game {
     }
     // things further than `margin` pixels outside the screen are not drawn
     const seen = (x: number, y: number, margin = CULL) =>
-      x > cx - margin && x < cx + VIEW_W + margin && y > cy - margin && y < cy + VIEW_H + margin * 2;
+      x > cx - margin && x < cx + view.w + margin && y > cy - margin && y < cy + view.h + margin * 2;
     ctx.fillStyle = map.background ?? '#000';
-    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-    tiles.drawLayer(ctx, map, 'ground', cx, cy, VIEW_W, VIEW_H, this.time);
+    ctx.fillRect(0, 0, view.w, view.h);
+    tiles.drawLayer(ctx, map, 'ground', cx, cy, view.w, view.h, this.time);
     this.fx.drawGround(ctx, this, cx, cy);
 
     for (const c of this.coinDrops) {
@@ -1086,7 +1350,7 @@ export class Game {
       ctx.fillRect(Math.round(s.x - cx) - 1, Math.round(s.y - cy) - 1, 1, 1);
     }
 
-    tiles.drawLayer(ctx, map, 'overlay', cx, cy, VIEW_W, VIEW_H, this.time);
+    tiles.drawLayer(ctx, map, 'overlay', cx, cy, view.w, view.h, this.time);
     // shaken trees wiggle their canopies
     for (const s of this.shakes) {
       const off = Math.round(Math.sin(s.t * 45) * 2 * (1 - s.t / 0.45));
@@ -1126,12 +1390,14 @@ export class Game {
       if (t) drawTalkPrompt(ctx, Math.round(t.x - cx), Math.round(t.y - cy) - 14, this.time);
     }
 
-    drawHud(ctx, bank, this.player.hp, this.player.maxHp, this.coins, this.weapon(), this.count('bomb'), this.count('slingshot') > 0);
+    drawHud(ctx, bank, this.player.hp, this.player.maxHp, this.coins, this.weapon(), this.slots, (id) => this.count(id), this.state === 'play');
     if (this.state === 'map') this.minimap.drawFull(ctx, map, this.fog.seenGrid(map), this.player.x / TILE, (this.player.y - 6) / TILE, this.doors, this.time);
-    this.dialogue.draw(ctx, bank);
-    if (this.state === 'god') drawGodMenu(ctx, this.godOptions().map((o) => o.label), this.godIndex, this.godMsg);
-    if (this.state === 'fx') drawFxMenu(ctx, this.fxRows(), this.fxIndex);
-    if (this.state === 'inventory') drawInventory(ctx, bank, this.inventory, this.invIndex, this.coins, (id) => this.count(id), this.invMsg);
+    // the dialogue box sits at the bottom, in the middle; menus in the middle of the view
+    onStage(ctx, () => this.dialogue.draw(ctx, bank), stageX(), view.h - STAGE_H);
+    onStage(ctx, () => {
+      if (this.state === 'help') drawHelp(ctx);
+      if (this.state === 'inventory') drawInventory(ctx, bank, this.inventory, this.invIndex, this.coins, (id) => this.count(id), this.invMsg, this.slots);
+    });
 
     if (this.trans) {
       const k = Math.min(1, this.trans.t / IRIS_TIME);
@@ -1140,7 +1406,7 @@ export class Game {
       const py = Math.round(this.player.y - cy) - 12;
       ctx.fillStyle = '#000';
       ctx.beginPath();
-      ctx.rect(0, 0, VIEW_W, VIEW_H);
+      ctx.rect(0, 0, view.w, view.h);
       ctx.arc(px, py, Math.max(0.1, r), 0, Math.PI * 2, true);
       ctx.fill('evenodd');
     }
@@ -1148,10 +1414,10 @@ export class Game {
     if (this.state === 'dead') {
       const a = Math.min(1, Math.max(0, this.deadT) / 1.2);
       ctx.fillStyle = `rgba(10,20,50,${a * 0.85})`;
-      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+      ctx.fillRect(0, 0, view.w, view.h);
       if (this.deadT > 1) {
         const msg = 'Blow me down... you fainted!';
-        drawText(ctx, msg, Math.round((VIEW_W - textWidth(msg)) / 2), 86, '#ffffff', '#000000');
+        drawText(ctx, msg, Math.round((view.w - textWidth(msg)) / 2), Math.round(view.h / 2) - 4, '#ffffff', '#000000');
       }
     }
   }

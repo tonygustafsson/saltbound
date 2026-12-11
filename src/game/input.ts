@@ -1,4 +1,7 @@
-export type Action = 'up' | 'down' | 'left' | 'right' | 'attack' | 'interact' | 'inventory' | 'cancel' | 'bomb' | 'shoot' | 'god' | 'map' | 'fx';
+export type Action = 'up' | 'down' | 'left' | 'right' | 'attack' | 'interact' | 'inventory' | 'cancel' | 'slot1' | 'slot2' | 'god' | 'map' | 'fx' | 'help';
+
+/** The keys for the two item slots, as shown on screen. */
+export const SLOT_KEYS = ['Q', 'R'];
 
 const BIND: Record<string, Action> = {
   ArrowUp: 'up',
@@ -15,11 +18,13 @@ const BIND: Record<string, Action> = {
   KeyI: 'inventory',
   Tab: 'inventory',
   Escape: 'cancel',
-  KeyB: 'bomb',
-  KeyF: 'shoot',
+  // the two item slots: whatever you put on them in the bag
+  KeyQ: 'slot1',
+  KeyR: 'slot2',
   KeyG: 'god',
-  KeyN: 'map',
+  KeyM: 'map',
   KeyV: 'fx',
+  KeyH: 'help',
   Backquote: 'god',
 };
 
@@ -33,6 +38,10 @@ export class Input {
 
   constructor() {
     addEventListener('keydown', (e) => {
+      // keys pressed on the god-mode or effects panel (an HTML form over the game) are its own
+      if ((e.target as Element | null)?.closest?.('.devpanel')) return;
+      // leave browser shortcuts (Ctrl+R, Cmd+R, Ctrl+H...) to the browser
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       this.onFirstKey?.();
       if (!e.repeat) this.anyQueued = true;
       const a = BIND[e.code];

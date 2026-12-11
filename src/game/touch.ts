@@ -13,8 +13,11 @@ export interface TouchHooks {
   tapAction: () => 'any' | 'interact' | null;
   /** What is on screen ('title', 'play', 'dialogue', 'chart', ...): buttons that do nothing there are hidden. */
   screen: () => string;
-  /** Which optional buttons are worth showing (only once you have the item). */
-  has: () => { bomb: boolean; sling: boolean; map: boolean };
+  /**
+   * Which optional buttons are worth showing, and the names on the two item
+   * buttons (whatever is on them, or null to hide one).
+   */
+  has: () => { slots: (string | null)[]; map: boolean };
 }
 
 const CSS = `
@@ -43,8 +46,8 @@ body.touching .touch { display: block; }
 .touch .small { width: min(15vmin, 64px); height: min(9vmin, 38px); font-size: 0.9em; }
 .touch .attack { right: calc(16px + env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom) + min(14vmin, 66px)); }
 .touch .talk { right: calc(24px + env(safe-area-inset-right) + min(20vmin, 96px)); bottom: calc(10px + env(safe-area-inset-bottom)); }
-.touch .bomb { right: calc(16px + env(safe-area-inset-right) + min(22vmin, 106px)); bottom: calc(22px + env(safe-area-inset-bottom) + min(20vmin, 96px)); }
-.touch .sling { right: calc(20px + env(safe-area-inset-right)); bottom: calc(26px + env(safe-area-inset-bottom) + min(34vmin, 162px)); }
+.touch .slot1 { right: calc(16px + env(safe-area-inset-right) + min(22vmin, 106px)); bottom: calc(22px + env(safe-area-inset-bottom) + min(20vmin, 96px)); }
+.touch .slot2 { right: calc(20px + env(safe-area-inset-right)); bottom: calc(26px + env(safe-area-inset-bottom) + min(34vmin, 162px)); }
 .touch .top { position: absolute; top: calc(var(--touch-top, 8px) + env(safe-area-inset-top)); display: flex; flex-direction: column; gap: 8px; }
 .touch .top .btn { position: static; }
 .touch .top.left { left: calc(10px + env(safe-area-inset-left)); }
@@ -52,8 +55,8 @@ body.touching .touch { display: block; }
 .touch[data-screen='title'] .btn:not(.full), .touch[data-screen='title'] .pad,
 .touch[data-screen='voyage'] .btn:not(.full), .touch[data-screen='voyage'] .pad,
 .touch[data-screen='chart'] .pad, .touch[data-screen='chart'] .attack, .touch[data-screen='chart'] .talk,
-.touch[data-screen='chart'] .bomb, .touch[data-screen='chart'] .sling, .touch[data-screen='chart'] .top .btn:not(.back):not(.full),
-.touch[data-screen='dialogue'] .attack, .touch[data-screen='dialogue'] .bomb, .touch[data-screen='dialogue'] .sling { display: none; }
+.touch[data-screen='chart'] .slot1, .touch[data-screen='chart'] .slot2, .touch[data-screen='chart'] .top .btn:not(.back):not(.full),
+.touch[data-screen='dialogue'] .attack, .touch[data-screen='dialogue'] .slot1, .touch[data-screen='dialogue'] .slot2 { display: none; }
 .rotate { position: fixed; inset: 0; z-index: 9; display: none; place-items: center; text-align: center; padding: 24px;
   background: #07060d; color: #e8e0ff; font: 600 18px/1.5 system-ui, sans-serif; }
 .rotate b { display: block; font-size: 44px; margin-bottom: 8px; }
@@ -140,8 +143,8 @@ export function setupTouch(input: Input, canvas: HTMLCanvasElement, hooks: Touch
   document.head.append(style);
 
   const root = el('div', 'touch');
-  const bomb = button(input, 'bomb', 'mid bomb', 'Bomb');
-  const sling = button(input, 'shoot', 'mid sling', 'Sling');
+  // the two item buttons: whatever was put on them in the bag
+  const slotButtons = [button(input, 'slot1', 'mid slot1', '1'), button(input, 'slot2', 'mid slot2', '2')];
   const map = button(input, 'map', 'small', 'Map');
   const full = el('div', 'btn small full', 'Full');
   full.addEventListener('pointerdown', (e) => {
@@ -159,7 +162,7 @@ export function setupTouch(input: Input, canvas: HTMLCanvasElement, hooks: Touch
   left.append(button(input, 'cancel', 'small back', 'Back'), button(input, 'inventory', 'small', 'Bag'), map);
   const right = el('div', 'top right');
   right.append(full);
-  root.append(pad(input), button(input, 'attack', 'big attack', 'Sword'), button(input, 'interact', 'big talk', 'E'), bomb, sling, left, right);
+  root.append(pad(input), button(input, 'attack', 'big attack', 'Sword'), button(input, 'interact', 'big talk', 'E'), ...slotButtons, left, right);
   document.body.append(root);
 
   const rotate = el('div', 'rotate');
@@ -190,8 +193,13 @@ export function setupTouch(input: Input, canvas: HTMLCanvasElement, hooks: Touch
   setInterval(() => (root.dataset.screen = hooks.screen()), 100);
   setInterval(() => {
     const h = hooks.has();
-    bomb.classList.toggle('hidden', !h.bomb);
-    sling.classList.toggle('hidden', !h.sling);
+    // in the bag both show, to put the chosen item on one
+    const bag = root.dataset.screen === 'inventory';
+    slotButtons.forEach((b, k) => {
+      const label = h.slots[k] ?? (bag ? String(k + 1) : null);
+      b.classList.toggle('hidden', !label);
+      if (label && b.textContent !== label) b.textContent = label;
+    });
     map.classList.toggle('hidden', !h.map);
   }, 400);
 }

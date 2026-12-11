@@ -1,13 +1,31 @@
 import { CHAR_W, drawText, LINE_H, textWidth, wrap } from '../shared/font.ts';
 import type { SpriteBank } from '../shared/sprites.ts';
 import { sfx } from './audio.ts';
-import type { Input } from './input.ts';
-import { ITEMS } from './items.ts';
+import { SLOT_KEYS, type Input } from './input.ts';
+import { canSlot, ITEMS } from './items.ts';
+import { STAGE_W, stageX, stageY, view } from './view.ts';
 
 const panels = new Map<string, HTMLCanvasElement>();
 
 /** Set once on-screen buttons are showing, so hints name the buttons instead of keys. */
 export const hints = { touch: false };
+
+/**
+ * Darkens the whole view behind a menu. Menus are drawn on the centred
+ * 320 x 180 stage (see view.ts), so the view starts left of and above it.
+ */
+function dimView(ctx: CanvasRenderingContext2D) {
+  ctx.fillStyle = 'rgba(8,6,16,0.6)';
+  ctx.fillRect(-stageX(), -stageY(), view.w, view.h);
+}
+
+/** Draws something laid out for 320 x 180, moved by (x, y). */
+export function onStage(ctx: CanvasRenderingContext2D, draw: () => void, x = stageX(), y = stageY()) {
+  ctx.save();
+  ctx.translate(x, y);
+  draw();
+  ctx.restore();
+}
 
 /** A framed panel with a vertical gradient, 16-bit menu style. Each size is painted once, then reused. */
 export function panel(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, warm = false) {
@@ -206,8 +224,10 @@ export function drawHud(
   maxHp: number,
   coins: number,
   weapon: string | null,
-  bombs: number,
-  sling: boolean,
+  slots: (string | null)[],
+  count: (id: string) => number,
+  /** Show the "H: help" reminder (only while walking about, not under a dialogue box). */
+  helpHint = true,
 ) {
   for (let i = 0; i < maxHp / 2; i++) {
     const v = hp - i * 2;
@@ -215,23 +235,28 @@ export function drawHud(
   }
   bank.draw(ctx, 'coin', 0, 6, 16);
   drawText(ctx, String(coins), 16, 17, '#ffe08a', '#0b0b18');
+  ctx.save();
+  ctx.translate(view.w - STAGE_W, 0);
   panel(ctx, 293, 4, 22, 22, true);
   if (weapon) bank.draw(ctx, ITEMS[weapon]?.icon ?? '', 0, 296, 7);
   if (!hints.touch) drawText(ctx, 'SPC', 295, 29, weapon ? '#ffffff' : '#a08060', '#0b0b18');
-  let x = 267;
-  if (bombs > 0) {
+  // the item keys, Q then R, left of the sword (each only once something is on it)
+  slots.forEach((id, k) => {
+    const def = id ? ITEMS[id] : undefined;
+    if (!def) return;
+    const x = 241 + k * 26;
+    const n = count(id!);
     panel(ctx, x, 4, 22, 22, true);
-    bank.draw(ctx, 'bomb_icon', 0, x + 3, 7);
-    drawText(ctx, String(bombs), x + 20 - textWidth(String(bombs)), 18, '#ffffff', '#0b0b18');
-    if (!hints.touch) drawText(ctx, 'B', x + 8, 29, '#ffffff', '#0b0b18');
-    x -= 26;
-  }
-  if (sling) {
-    panel(ctx, x, 4, 22, 22, true);
-    bank.draw(ctx, 'slingshot_icon', 0, x + 3, 7);
-    if (!hints.touch) drawText(ctx, 'F', x + 8, 29, '#ffffff', '#0b0b18');
-  }
-  if (!hints.touch) drawText(ctx, 'I: bag', 279, 170, '#c8b89a', '#0b0b18');
+    // dimmed when you've run out (bombs to buy again, say)
+    ctx.globalAlpha = n > 0 ? 1 : 0.35;
+    bank.draw(ctx, def.icon, 0, x + 3, 7);
+    ctx.globalAlpha = 1;
+    if (def.stack) drawText(ctx, String(n), x + 20 - textWidth(String(n)), 18, '#ffffff', '#0b0b18');
+    const key = hints.touch ? String(k + 1) : SLOT_KEYS[k];
+    drawText(ctx, key, x + 11 - Math.round(textWidth(key) / 2), 29, '#ffffff', '#0b0b18');
+  });
+  if (!hints.touch && helpHint) drawText(ctx, 'H: help', 273, view.h - 10, '#c8b89a', '#0b0b18');
+  ctx.restore();
 }
 
 /** Small bouncing "E" bubble over something you can talk to or inspect. */
@@ -245,26 +270,6 @@ export function drawTalkPrompt(ctx: CanvasRenderingContext2D, x: number, y: numb
   drawText(ctx, 'E', x - 2, by + 1, '#140c1c');
 }
 
-/** The god-mode menu, for trying things out. */
-export function drawGodMenu(ctx: CanvasRenderingContext2D, options: string[], selected: number, message: string) {
-  ctx.fillStyle = 'rgba(8,6,16,0.6)';
-  ctx.fillRect(0, 0, 320, 180);
-  // rows close up a little when there are many, so the menu still fits
-  const row = options.length > 11 ? 10 : 11;
-  const h = options.length * row + 44;
-  const y0 = Math.round((180 - h) / 2);
-  panel(ctx, 40, y0, 240, h);
-  drawText(ctx, 'GOD MODE', 52, y0 + 8, '#ffe08a', '#0b0b18');
-  drawText(ctx, 'for trying things out', 268 - textWidth('for trying things out'), y0 + 8, '#8fa0c8', '#0b0b18');
-  options.forEach((o, i) => {
-    const sel = i === selected;
-    if (sel) drawText(ctx, '>', 52, y0 + 22 + i * row, '#ffe08a', '#0b0b18');
-    drawText(ctx, o, 60, y0 + 22 + i * row, sel ? '#ffffff' : '#c8d0e8', '#0b0b18');
-  });
-  const foot = message || 'E: do it  Left/Right: choose  Esc: close';
-  drawText(ctx, foot, 160 - Math.round(textWidth(foot) / 2), y0 + h - 12, message ? '#a8f0a0' : '#8fa0c8', '#0b0b18');
-}
-
 /** The inventory screen. */
 export function drawInventory(
   ctx: CanvasRenderingContext2D,
@@ -274,9 +279,9 @@ export function drawInventory(
   coins: number,
   count: (id: string) => number,
   message = '',
+  slots: (string | null)[] = [],
 ) {
-  ctx.fillStyle = 'rgba(8,6,16,0.6)';
-  ctx.fillRect(0, 0, 320, 180);
+  dimView(ctx);
   panel(ctx, 40, 18, 240, 144, true);
   drawText(ctx, "WREN'S BAG", 52, 26, '#ffe08a', '#0b0b18');
   drawText(ctx, `${coins} doubloons`, 268 - textWidth(`${coins} doubloons`), 26, '#ffe08a', '#0b0b18');
@@ -293,39 +298,69 @@ export function drawInventory(
       const n = String(count(id));
       drawText(ctx, n, x + 21 - textWidth(n), y + 13, '#ffffff', '#0b0b18');
     }
+    // which key it is on, in the top left corner
+    const k = slots.indexOf(id);
+    if (k >= 0) drawText(ctx, hints.touch ? String(k + 1) : SLOT_KEYS[k], x, y - 1, '#ffe08a', '#0b0b18');
   });
   const sel = ITEMS[items[selected]];
   if (sel) {
     drawText(ctx, sel.name, 52, 108, '#ffffff', '#0b0b18');
     wrap(sel.desc, 216).forEach((l, i) => drawText(ctx, l, 52, 120 + i * 10, '#e8d8c0', '#0b0b18'));
   }
+  const slot = canSlot(items[selected]);
   const foot =
     message ||
     (hints.touch
       ? sel?.food
-        ? 'Pad: choose   E: eat   Bag: close'
-        : 'Pad: choose   Bag / Back: close'
+        ? 'E: eat   1 / 2: put on a button'
+        : slot
+          ? '1 / 2: put it on a button   Bag: close'
+          : 'Pad: choose   Bag / Back: close'
       : sel?.food
-        ? 'Arrows: choose   E: eat   I: close'
-        : 'Arrows: choose   I / Esc: close');
+        ? 'E: eat   Q / R: put on a key   I: close'
+        : slot
+          ? 'Q / R: put it on a key   I: close'
+          : 'Arrows: choose   I / Esc: close');
   drawText(ctx, foot, 160 - Math.round(textWidth(foot) / 2), 150, message ? '#a8f0a0' : '#c8a878', '#0b0b18');
 }
 
-/** The effects menu (V): switch each graphical extra on or off. */
-export function drawFxMenu(ctx: CanvasRenderingContext2D, rows: { label: string; on?: boolean }[], selected: number) {
-  ctx.fillStyle = 'rgba(8,6,16,0.6)';
-  ctx.fillRect(0, 0, 320, 180);
-  const row = 9;
-  const h = rows.length * row + 32;
+/** Every key, for the help screen (H). */
+const HELP_ROWS: [string, string][] = [
+  ['Arrows / WASD', 'Walk'],
+  ['Space', 'Sword'],
+  ['E / Enter', 'Talk, look, dig'],
+  ['Q / R', 'Use item'],
+  ['I / Tab', 'Bag, set Q / R'],
+  ['M', 'Map'],
+  ['N', 'Music'],
+  ['V', 'Effects'],
+  ['G', 'God mode'],
+  ['H', 'Help'],
+  ['Esc', 'Close'],
+];
+
+/** The help screen (H): every key and what it does. */
+export function drawHelp(ctx: CanvasRenderingContext2D) {
+  dimView(ctx);
+  const row = 11;
+  const h = HELP_ROWS.length * row + 52;
   const y0 = Math.round((180 - h) / 2);
-  panel(ctx, 30, y0, 260, h);
-  drawText(ctx, 'EFFECTS', 42, y0 + 6, '#ffe08a', '#0b0b18');
-  drawText(ctx, 'E: switch  Esc: close', 278 - textWidth('E: switch  Esc: close'), y0 + 6, '#8fa0c8', '#0b0b18');
-  rows.forEach((r, i) => {
-    const y = y0 + 18 + i * row;
-    const sel = i === selected;
-    if (sel) drawText(ctx, '>', 40, y, '#ffe08a', '#0b0b18');
-    drawText(ctx, r.label, 48, y, sel ? '#ffffff' : '#c8d0e8', '#0b0b18');
-    if (r.on !== undefined) drawText(ctx, r.on ? 'ON' : 'OFF', 278 - textWidth(r.on ? 'ON' : 'OFF'), y, r.on ? '#a8f0a0' : '#f0a0a0', '#0b0b18');
+  // the panel is as wide as its text, so nothing can run over the edge
+  const keysW = Math.max(...HELP_ROWS.map(([k]) => textWidth(k)));
+  const whatW = Math.max(...HELP_ROWS.map(([, w]) => textWidth(w)));
+  const w = keysW + whatW + 10 + 28;
+  const x0 = 160 - Math.round(w / 2);
+  const split = x0 + 14 + keysW;
+  panel(ctx, x0, y0, w, h, true);
+  drawText(ctx, 'HELP', x0 + 12, y0 + 8, '#ffe08a', '#0b0b18');
+  HELP_ROWS.forEach(([keys, what], i) => {
+    const y = y0 + 24 + i * row;
+    drawText(ctx, keys, split - textWidth(keys), y, '#ffe08a', '#0b0b18');
+    drawText(ctx, what, split + 10, y, '#e8d8c0', '#0b0b18');
   });
+  const editor = 'Level editor: /editor.html';
+  drawText(ctx, editor, 160 - Math.round(textWidth(editor) / 2), y0 + h - 24, '#9a96d0', '#0b0b18');
+  const foot = 'H / Esc: close';
+  drawText(ctx, foot, 160 - Math.round(textWidth(foot) / 2), y0 + h - 14, '#c8a878', '#0b0b18');
 }
+

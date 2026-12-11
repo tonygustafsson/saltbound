@@ -14,6 +14,8 @@ npm run dev
 
 The editor can only save while `npm run dev` is running. It writes JSON files into `public/data/`.
 
+When you deploy, set `VITE_SITE_URL` (in `.env` or the host's environment) to the game's address, like `https://saltbound.example.com`. The link preview tags in `index.html` use it, because most sites that show previews need the full address of `public/og.png`.
+
 ## Controls
 
 | Key | Action |
@@ -22,20 +24,24 @@ The editor can only save while `npm run dev` is running. It writes JSON files in
 | Space | Swing the cutlass (once you have it). It also cuts bushes, ferns and tall grass |
 | E or Enter | Talk, look at things, dig, shake trees, move dialogue on and pick a choice. In the bag, eat fruit |
 | Up and down | Choose an answer when a choice box is open |
-| F | Shoot a pebble with the slingshot (once you have it). Pebbles fly over water, hurt enemies and cut bushes |
-| B | Drop a bomb (once you have some), then run |
-| I or Tab | Open the bag (items, counts and doubloons) |
+| Q and R | Use the item on that key. The bomb and slingshot go on a free key when you pick them up. Pebbles fly over water, hurt enemies and cut bushes. Bombs: drop one, then run |
+| I or Tab | Open the bag (items, counts and doubloons). Press Q or R on a bomb, the slingshot or food to put it on that key (press again to take it off). E eats food |
 | Esc | Close the bag or map, or leave a conversation |
-| M | Music on or off (remembered between visits) |
-| N | Show the whole map (outdoor maps) |
-| G | God mode menu, for trying things out (backtick also works on English keyboards) |
-| V | Effects menu: switch each graphical extra on or off (remembered between visits) |
+| M | Show the whole map (outdoor maps) |
+| N | Music on or off (remembered between visits) |
+| G | God mode panel, for trying things out (backtick also works on English keyboards) |
+| V | Effects panel: switch each graphical extra on or off (remembered between visits) |
+| H | Help: every key on one screen |
 
 ### Touch screens
 
-On phones and tablets the game shows its own buttons over the picture: a movement pad on the left, Sword and E on the right, Bomb and Sling once you have them, and Back, Bag, Map and Full (full screen) along the top. Tap the picture to start and to move conversations on, and tap an island on the sea chart to sail there. Buttons that do nothing on the current screen are hidden. The game needs the device held sideways, and says so when it isn't. A touchscreen laptop shows the buttons the first time its screen is touched.
+On phones and tablets the game shows its own buttons over the picture: a movement pad on the left, Sword and E on the right, buttons 1 and 2 for the items on the two item keys (they show the item's name), and Back, Bag, Map and Full (full screen) along the top. Tap the picture to start and to move conversations on, and tap an island on the sea chart to sail there. Buttons that do nothing on the current screen are hidden. The game needs the device held sideways, and says so when it isn't. A touchscreen laptop shows the buttons the first time its screen is touched.
 
-The game scales by whole steps whenever it is at least twice its own size, so every pixel stays the same size, and fills the space on smaller screens. The list of keys sits under the game when there is room for it. The buttons live in `src/game/touch.ts`. God mode and the effects menu still need a keyboard.
+The buttons live in `src/game/touch.ts`. God mode and the effects panel need a keyboard to open (G and V).
+
+### Screen size
+
+The game fills the whole window with no black bars. It picks a whole-number scale (so every pixel is the same size) that keeps the picture at least about 300×176 game pixels, then shows as much of the world as the window's shape allows, up to 480×270. A wide window sees further left and right, a tall one further up and down. Menus, the help screen and dialogue are laid out for 320×180 and sit in the middle (dialogue at the bottom). The sea chart lies on a dark table on screens bigger than it. Small indoor rooms still show their dark background round the edges, because the room itself is smaller than the window. `src/game/view.ts` holds the sizes. The benchmark (`?bench`) keeps the fixed 320×180 view so its timings stay comparable.
 
 ## The island
 
@@ -95,7 +101,7 @@ Snakes and beetles live in the woods too, 26 enemies in all.
 
 ## Map
 
-On outdoor maps bigger than the screen, press N to see the whole map (the game pauses while it's open). Only the places you've explored are shown, and the rest stays cloudy. Red dots are doors you've found, and the blinking dot is Wren.
+On outdoor maps bigger than the screen, press M to see the whole map (the game pauses while it's open). Only the places you've explored are shown, and the rest stays cloudy. Red dots are doors you've found, and the blinking dot is Wren.
 
 ## Talking
 
@@ -103,17 +109,49 @@ When a conversation comes back to a menu you've already seen, the cursor starts 
 
 ## God mode
 
-Press G to open the god mode menu. Up and down choose, E does it, Esc or G closes it. It can:
+Press G to open god mode. Like the effects panel (V), it's a normal HTML panel over the game rather than part of the game's pixel art, because it's a tool for trying things out. Use it with the mouse, or Tab, Space and the arrow keys. The game pauses while it's open, and Esc, G, the × button or a click outside closes it. It can:
 
-- make Wren invincible or let her walk through walls (both toggles)
-- give one item at a time: on the "Give" row, left and right choose the item (cutlass, slingshot, shovel, fruit and so on) and E hands you one
+- make Wren invincible or let her walk through walls (checkboxes)
+- give one item at a time: pick it in the list (cutlass, slingshot, shovel, fruit and so on) and press Give
 - add 10 bombs, 100 doubloons or an extra heart, or refill health
 - clear the fog on the current map or defeat every enemy on it
-- move the clock on 3 hours, or change the weather (clear, rain, storm)
+- set the time of day with a slider, or pick the weather (clear, rain, storm)
 - patch the ship and open the sea chart
-- jump to any map (on the "Go to map" row, left and right pick the map and E goes there)
+- jump to any map (pick it in the list and press Go)
 
-The game has no save files yet, so reloading the page starts afresh and clears anything god mode changed.
+The panels live in `src/game/devpanel.ts`. The game describes each one as a list of controls (`godControls` and `fxControls` in `game.ts`).
+
+God mode changes are saved like anything else (see Saving), so use "New game" on the title screen to start clean afterwards.
+
+## Saving
+
+The game saves itself in the browser's local storage, under `saltbound.save`: every 10 seconds while you play, each time you go through a door, and when the tab is hidden or closed. When there is a save, the title screen offers Continue and New game. New game asks first, because it wipes the save.
+
+A save keeps where Wren is, her hearts, doubloons and bag, the story so far (who she's met, what she's picked up, trees shaken, the ship patched), where the ship is moored, the explored parts of each map, and blown-up rocks and pushed boulders. Cut grass and bushes are left out on purpose: they grow back when you carry on. A save is usually under 10 KB.
+
+The editor's play-tests (`?map=`), the benchmark and test runs (below) never save, so they can't overwrite your game.
+
+### Starting a test from any point
+
+A save is plain JSON, so you can write one by hand and start the game from it:
+
+- `?state=/states/rockslide.json` loads a state from a JSON file (put it under `public/`), and `?state={...}` takes the JSON itself, URL-encoded.
+- In the console, `game.saveState()` shows the state right now and `game.loadState({...})` jumps to one.
+
+A test run doesn't save. The fields are in `src/game/save.ts` (`SaveData`). For example, Wren on the beach with the cutlass, 3 bombs and 99 doubloons:
+
+```json
+{
+  "version": 1, "savedAt": 0,
+  "at": { "map": "island", "x": 30, "y": 30, "facing": "down" },
+  "hp": 6, "maxHp": 6, "coins": 99,
+  "inventory": ["cutlass", "bomb"], "counts": { "bomb": 3 },
+  "flags": ["intro_ship", "intro_island"],
+  "shipAt": "island", "tiles": {}, "fog": {}
+}
+```
+
+An item only counts if it's in `inventory`: `counts` alone gives nothing. Add the `intro_<map>` flags to skip the opening dialogue.
 
 ## Graphics and effects
 
@@ -123,11 +161,11 @@ Outdoors, a day lasts 10 minutes. Mornings and evenings turn orange, nights blue
 
 The other extras are cloud shadows drifting over the island, foam washing along the shore and glints on the open sea, and footprints in the sand (Wren's and the crabs', washed away faster by rain). Tall grass and ferns sway in the wind and bend as you walk through. There are also gulls, leaping fish, fireflies at night, chimney and campfire smoke, and butterflies startled out of the grass. Hits use hit-stop (a few frozen frames), squash and stretch (enemies, coins, a swelling bomb) and a sword trail. Bombs add a shockwave, a flash and a scorch mark.
 
-Press V for the effects menu to switch any of them off. The settings are kept between visits. The art for the extras is drawn in code in `src/game/fx/`.
+Press V for the effects panel to switch any of them off. The settings are kept between visits. The art for the extras is drawn in code in `src/game/fx/`.
 
 ### Measuring what they cost
 
-Open http://localhost:5173/?bench=1, or choose "Measure what each one costs" in the effects menu. The game plays itself for a minute or two. It walks a fixed route along the beach and the jungle path, swinging at blobs and dropping bombs, at night in a storm with lots of wildlife (the busiest case for every effect). Then it shows how much extra time each effect adds to a frame, against a run with everything off, and how long a title screen frame takes. A copyable table appears under the game and in the console.
+Open http://localhost:5173/?bench=1, or choose "Measure what each one costs" in the effects panel. The game plays itself for a minute or two. It walks a fixed route along the beach and the jungle path, swinging at blobs and dropping bombs, at night in a storm with lots of wildlife (the busiest case for every effect). Then it shows how much extra time each effect adds to a frame, against a run with everything off, and how long a title screen frame takes. The table is then drawn in place of the game, and a copyable version is printed in the console.
 
 By default it draws on a software (CPU) canvas so that all the drawing work is timed. Use `?bench=gpu` to time the normal GPU canvas instead. That needs a read-back every frame, which adds a fixed cost of its own. The last results are in `PERFORMANCE.md`.
 
@@ -165,7 +203,7 @@ public/data/tiles.json      tile definitions and multi-tile stamps
 public/data/maps/*.json     maps: ground + overlay layers, entities, player start, intro
 public/music/song*.mp3       background music, played in random order (list in src/game/audio.ts)
 src/shared/                 code shared by game and editor (sprite bank, tiles/autotiling, font)
-src/game/                   the game (script.ts runs dialogue scripts, items.ts lists items, title.ts the title screen, voyage.ts the sea chart and sailing scene, bench.ts the benchmark)
+src/game/                   the game (script.ts runs dialogue scripts, items.ts lists items, title.ts the title screen, save.ts the saved game, voyage.ts the sea chart and sailing scene, bench.ts the benchmark)
 src/game/fx/                the graphical extras and their switches (settings.ts)
 src/editor/                 the editor
 plugins/saveApi.ts          dev-only endpoints the editor saves and loads through

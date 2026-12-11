@@ -159,6 +159,14 @@ export class Lighting {
     this.ctx.imageSmoothingEnabled = false;
   }
 
+  /** Follows the view when the window changes size. */
+  resize(w: number, h: number) {
+    if (w === this.w && h === this.h) return;
+    this.w = this.canvas.width = w;
+    this.h = this.canvas.height = h;
+    this.ctx.imageSmoothingEnabled = false;
+  }
+
   draw(ctx: CanvasRenderingContext2D, ambient: RGB, lights: Light[], camX: number, camY: number) {
     if (ambient.every((v) => v >= 254)) return;
     const l = this.ctx;
